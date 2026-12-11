@@ -1,0 +1,61 @@
+/* Fixed-screen performance shell. Native fields remain keyboard accessible. */
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:radial-gradient(ellipse at 28% 0,#263c50 0,transparent 60%),#0a1120}
+main.studio-shell{width:100%;height:100dvh;max-width:1600px;margin:0 auto;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:7px;overflow:hidden}
+[data-deck-off],.deck-decoration{display:none!important}
+.studio-shell>header:not(#studioBar),.studio-shell>.layout>section[data-deck-off]{display:none!important}
+.studio-shell>.layout{display:contents}
+.studio-shell>.panel,.studio-shell>.layout>.panel{grid-column:1;grid-row:2;align-self:start;min-width:0;width:100%;margin:0;padding:12px 15px;border-radius:13px;box-shadow:0 12px 30px #0002}
+.studio-shell .panel h3{font-size:14px;margin:5px 0}
+.studio-shell .panel p{margin:5px 0 7px}
+.studio-shell .panel .row{gap:6px}
+.studio-shell .panel button,.studio-shell .panel select,.studio-shell .panel input:not([type=range]):not([type=checkbox]),.studio-shell .panel textarea{padding:7px 9px;max-width:100%;min-width:0;font-size:13px}
+.studio-shell .panel textarea{resize:none;min-height:50px;height:54px}
+.studio-shell .panel .controls{margin:5px 0;gap:7px}
+.studio-shell .panel .sliderlabel{margin-top:5px}
+.studio-shell .panel input[type=range]{height:24px}
+.studio-shell .panel .deck-pair{margin:4px 0 8px}
+.studio-shell .panel .deck-pair>label{display:block;margin-bottom:3px}
+.studio-shell .panel .deck-pair>select,.studio-shell .panel .deck-pair>textarea{width:100%}
+.studio-shell #conLog{max-height:none;min-height:0;overflow:visible;margin:4px 0;padding:0}
+.studio-shell #conductor details,.studio-shell #researchLab details{margin:5px 0}
+.studio-shell details summary{cursor:default;font-weight:600;font-size:12px}
+.studio-shell #evCards,.studio-shell #ccRows{grid-template-columns:1fr;margin:4px 0}
+.studio-shell #evCards .evCard{padding:8px;gap:4px}
+.studio-shell .chartrow svg{max-height:min(24vh,190px)}
+.studio-shell #addr{min-width:100px}
+#studioBar,#studioPager{display:flex;align-items:center;gap:7px;min-width:0;margin:0;padding:4px 7px;border:1px solid #354d63;border-radius:11px;background:#121f30e8}
+#studioBar{grid-row:1;flex-wrap:wrap}
+#studioPager{grid-row:3}
+#studioBar button,#studioPager button,#studioBar select,#studioPager select{padding:7px 10px;font-size:13px;min-width:0;min-height:36px}
+#studioBrand{font:700 17px Georgia,serif;letter-spacing:.055em;color:var(--gold);white-space:nowrap}
+#studioMode{flex:1;max-width:230px}
+#studioNow{flex:1;color:var(--mint);font-size:12px;min-width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right;font-variant-numeric:tabular-nums}
+#studioPage{flex:1;max-width:100%}
+#studioPager [data-page-count]{font-size:12px;color:var(--mut);white-space:nowrap}
+#studioStage{padding:9px 12px;align-self:stretch;min-height:0;display:flex;flex-direction:column;justify-content:center}
+#studioStage .stage-grid{display:grid;grid-template-columns:minmax(140px,1fr) minmax(200px,1.1fr);gap:16px;align-items:center;min-height:0}
+.stage-visual,.stage-controls{min-width:0;min-height:0}
+.stage-visual{display:flex;flex-direction:column;align-items:center}
+#studioStage #wheel{height:min(43dvh,330px);width:100%;max-width:380px}
+#studioStage #notes{width:100%;margin:4px 0;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+#studioStage .note{padding:3px 0;font-size:11px}
+.stage-caption{display:flex;justify-content:space-between;color:var(--mut);font-size:11px;gap:8px;margin-bottom:3px}
+#studioPad{position:relative;height:clamp(85px,24dvh,220px);width:100%;touch-action:none;cursor:crosshair;overflow:hidden;border:1px solid #557e8c;border-radius:12px;background:radial-gradient(circle at 80% 15%,#e6c07a32,transparent 50%),radial-gradient(circle at 15% 85%,#79dbc43d,transparent 50%),linear-gradient(125deg,#152638,#284457);outline-offset:3px}
+#studioPad:focus-visible{outline:2px solid var(--mint)}
+#studioPad::before,#studioPad::after{content:"";position:absolute;pointer-events:none}
+#studioPad::before{inset:50% 0 auto;border-top:1px dashed #aebbd044}
+#studioPad::after{inset:0 auto 0 50%;border-left:1px dashed #aebbd044}
+#studioPuck{position:absolute;left:40%;top:18%;width:26px;height:26px;transform:translate(-50%,-50%);border:2px solid #fff4ce;background:var(--gold);border-radius:50%;box-shadow:0 0 22px #e6c07aaf;pointer-events:none}
+.pad-corner{position:absolute;color:#e1e7e9;font-size:10px;pointer-events:none}
+.pad-corner.top{top:5px;left:8px}.pad-corner.bottom{bottom:5px;left:8px}.pad-corner.right{bottom:5px;right:8px}
+#studioStage textarea{height:46px;min-height:42px;margin:5px 0 0}
+#studioStage .stage-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:4px}
+#studioStage .stage-actions button{padding:5px 8px;font-size:12px;min-height:30px}
+#studioStage #studioCue{margin-left:auto}
+#studioStage .stage-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;font:16px Georgia,serif;color:var(--gold)}
+body:has(#conBlind:checked) #studioStage{display:none!important}
+@media(min-width:780px) and (min-height:620px){main.studio-shell{padding:14px 20px;gap:11px}.studio-shell>.panel,.studio-shell>.layout>.panel{padding:20px 26px}#studioStage .stage-grid{gap:34px}#studioStage #wheel{height:min(46dvh,420px)}#studioStage .note{padding:9px 0}#studioPad{height:clamp(140px,30dvh,290px)}#studioStage textarea{height:70px}#studioBar button,#studioPager button{min-height:42px}}
+@media(max-width:580px) and (orientation:portrait){#studioBar{gap:5px}#studioBrand{font-size:15px}#studioMode{max-width:none}#studioNow{flex-basis:100%;text-align:left;min-height:16px}#studioStage .stage-grid{grid-template-columns:1fr;gap:7px}#studioStage #wheel{height:clamp(90px,24dvh,210px)}#studioStage #notes{grid-template-columns:repeat(8,minmax(0,1fr))}#studioPad{height:clamp(76px,16dvh,160px)}#studioStage .stage-heading{font-size:14px}.studio-shell>.panel,.studio-shell>.layout>.panel{padding:9px 11px}.studio-shell .panel .controls{grid-template-columns:1fr 1fr}.studio-shell .panel .row input[type=file]{width:100%}}
+@media(max-height:440px) and (orientation:landscape){#studioBar,#studioPager{padding:2px 5px}#studioBar button,#studioPager button,#studioBar select,#studioPager select{min-height:31px;padding:4px 7px;font-size:12px}#studioStage .stage-grid{gap:8px}#studioStage #wheel{height:34dvh}#studioPad{height:clamp(62px,21dvh,130px)}#studioStage textarea{height:40px;min-height:35px}#studioStage .stage-actions button{min-height:27px;padding:3px 6px}#studioStage .stage-heading{font-size:13px}.studio-shell .panel button,.studio-shell .panel select,.studio-shell .panel input:not([type=range]):not([type=checkbox]){padding:5px 7px}}
+@media(max-height:320px){#studioStage .stage-heading,.stage-caption{font-size:10px}#studioStage #wheel{height:27dvh}#studioStage .note{padding:0}#studioStage .stage-actions{margin-top:2px}#studioPad{height:52px}#studioStage textarea{height:32px;min-height:30px}}
