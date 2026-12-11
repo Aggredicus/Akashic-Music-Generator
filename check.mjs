@@ -180,3 +180,12 @@ for(const [i,d] of dm.DEMOS.entries()){const p=plans[i];assert.equal(p.events.le
 const seeds=dm.demoSeeds(d);assert.equal(seeds.length,4);for(const s of seeds){assert.equal(s.base.length,16);assert.ok(s.base.every(p=>Number.isInteger(p)&&p>=0&&p<12));assert.ok(dm.encode(s.base)>=0n)}let voices=0,drums=0;dm.demoSchedule({master:{gain:{}},voice(...a){assert.ok(a.slice(0,4).every(Number.isFinite));assert.ok(a[1]>=0&&a[2]>0&&a[3]>0);voices++},drum(t,n,a){assert.ok(Number.isFinite(t)&&Number.isFinite(a));drums++}},d,p);assert.ok(voices>=64)}
 console.log(JSON.stringify({demos:'passed',tracks:30,distinctMelodies:30,notes:1920,timbres:8,minSeconds:Math.min(...plans.map(x=>x.length)),maxSeconds:Math.max(...plans.map(x=>x.length))}));
 }
+
+
+{
+const cv=vm.runInNewContext(script.slice(0,end)+'\n({COVERS,ODE_BARS,coverPlan,coverSchedule,demoSeeds})',{crypto:webcrypto});
+assert.equal(cv.COVERS.length,3);assert.equal(cv.ODE_BARS.length,16);assert.ok(cv.ODE_BARS.every(bar=>bar.reduce((s,x)=>s+x[1],0)===8));
+const melody=cv.coverPlan(cv.COVERS[0]).events;assert.equal(melody.length,62);assert.deepEqual(Array.from(melody.slice(0,15),e=>e.m),[66,66,67,69,69,67,66,64,62,62,64,66,66,64,64]);assert.equal(Math.min(...melody.map(e=>e.m)),57);
+for(const d of cv.COVERS){const p=cv.coverPlan(d);assert.deepEqual(Array.from(p.events,e=>e.m),Array.from(melody,e=>e.m));assert.equal(p.events.at(-1).m,62);assert.ok(Math.abs(p.length-(64*60/d.bpm+2.28))<1e-8);let calls=0;cv.coverSchedule({master:{gain:{}},voice(...a){assert.ok(a.slice(0,4).every(Number.isFinite));calls++}},d,p);assert.ok(calls>62);assert.equal(cv.demoSeeds(d).length,4)}
+console.log(JSON.stringify({covers:'passed',bars:16,notes:62,arrangements:3}));
+}
