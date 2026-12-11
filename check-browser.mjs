@@ -160,4 +160,19 @@ assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)
 console.log(JSON.stringify({demoBrowser:'passed',tracks:stats.length,clippedSamples:stats.reduce((n,x)=>n+x.clipped,0),minRms:Math.min(...stats.map(x=>x.rms)),maxPeak:Math.max(...stats.map(x=>x.peak)),minSeconds:Math.min(...stats.map(x=>x.duration)),maxSeconds:Math.max(...stats.map(x=>x.duration)),dropdown:true,transportIsolation:true,atlasSeedTransfer:true,wavExport:true,externalRequests:0}));
 }
 
+
+{
+assert.equal(await js("document.getElementById('coverSelect').options.length"),4);
+for(const id of [31,32,33]){const r=await js("(async()=>{const b=await demoRender(COVERS["+String(id-31)+"]);let peak=0,sum=0;for(let ch=0;ch<2;ch++)for(const x of b.getChannelData(ch)){if(!Number.isFinite(x))throw Error('invalid');peak=Math.max(peak,Math.abs(x));sum+=x*x}return {peak,rms:Math.sqrt(sum/(b.length*2)),duration:b.duration}})()");assert.ok(r.peak<1&&r.rms>.001)}
+await js("document.getElementById('coverSelect').value='31';document.getElementById('coverSelect').dispatchEvent(new Event('change'));document.getElementById('demoPlay').click()");
+await until(()=>js("window.atlas.demos.state().playing"),30000);
+assert.equal(await js("window.atlas.demos.selected()"),31);
+await js("document.getElementById('demoStop').click();document.getElementById('demoWav').click()");
+await until(async()=> (await readdir(dir)).includes('akashic-demo-31.wav'),30000);
+await js("document.getElementById('demoSelect').value='1';document.getElementById('demoSelect').dispatchEvent(new Event('change'))");
+assert.equal(await js("window.atlas.demos.selected()"),1);
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
+console.log(JSON.stringify({coverBrowser:'passed',arrangements:3,dropdown:true,wavExport:true,externalRequests:0}));
+}
+
 }finally{ws?.close();child.kill();await sleep(200);await rm(dir,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}
