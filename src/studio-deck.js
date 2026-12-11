@@ -1,6 +1,6 @@
 /* Adaptive page deck. UI-only; no audio, storage or network access. */
 function createStudioDeck({main,groups,mode,page,prev,next,bar,footer,initial,lists=[],branches=[],onNavigate=()=>{}}){
- const roots=[...new Set(Object.values(groups).flat())],listSet=new Set(lists),branchSet=new Set(branches),grouped=new WeakSet(),containers=new Set(),allUnits=new Set(),labels=new Map();
+ const roots=[...new Set(Object.values(groups).flat())],listSet=new Set(lists),branchSet=new Set(branches),grouped=new WeakSet(),containers=new Set(),allUnits=new Set(),shown=new Set();
  let active=initial,pages=[],current=0,queued=false,packing=false,anchor=null;
  const off=(e,on)=>e.toggleAttribute('data-deck-off',on);
  const text=e=>(e.querySelector?.('label,summary,h2,h3')?.textContent||e.getAttribute?.('aria-label')||e.textContent||'').trim().replace(/\s+/g,' ');
@@ -22,16 +22,17 @@ function createStudioDeck({main,groups,mode,page,prev,next,bar,footer,initial,li
   }
   pair(root);for(const el of root.children)walk(el);return result.concat(help)
  }
- function hideAll(){for(const r of roots)off(r,true);for(const c of containers)if(c.isConnected)off(c,true);for(const u of allUnits)if(u.isConnected)off(u,true)}
- function reveal(root,item){off(root,false);for(let e=item.el;e&&e!==root;e=e.parentElement)off(e,false)}
+ function hideAll(){shown.clear();for(const r of roots)off(r,true);for(const c of containers)if(c.isConnected)off(c,true);for(const u of allUnits)if(u.isConnected)off(u,true)}
+ function reveal(root,item){off(root,false);shown.add(root);for(let e=item.el;e&&e!==root;e=e.parentElement){off(e,false);shown.add(e)}}
+ function clearShown(){for(const e of shown)off(e,true);shown.clear()}
  function capacity(){return Math.max(70,main.clientHeight-bar.offsetHeight-footer.offsetHeight-parseFloat(getComputedStyle(main).paddingTop||0)-parseFloat(getComputedStyle(main).paddingBottom||0)-2*parseFloat(getComputedStyle(main).rowGap||0)-2)}
  function visible(item){const e=item.el;return !e.closest('[hidden]')&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0}
- function display(i,focus=false){current=Math.max(0,Math.min(pages.length-1,i));hideAll();const p=pages[current];if(p){off(p.root,false);for(const u of p.units)reveal(p.root,u)}page.value=String(current);prev.disabled=current===0;next.disabled=current>=pages.length-1;footer.querySelector('[data-page-count]').textContent=(pages.length?current+1:0)+' / '+pages.length;anchor=p?.units[0]?.el||null;if(focus)page.focus({preventScroll:true})}
+ function display(i,focus=false){current=Math.max(0,Math.min(pages.length-1,i));hideAll();const p=pages[current];if(p){off(p.root,false);for(const u of p.units)reveal(p.root,u)}page.value=String(current);footer.classList.toggle('deck-one-page',pages.length<=1);prev.disabled=current===0;next.disabled=current>=pages.length-1;footer.querySelector('[data-page-count]').textContent=(pages.length?current+1:0)+' / '+pages.length;anchor=p?.units[0]?.el||null;if(focus)page.focus({preventScroll:true})}
  function rebuild(target=null){
   if(packing)return;packing=true;const old=anchor,focused=document.activeElement;const oldIndex=current;for(const e of [...allUnits])if(!e.isConnected)allUnits.delete(e);for(const e of [...containers])if(!e.isConnected)containers.delete(e);
   try{
    pages=[];const max=capacity();
-   for(const r of groups[active]||[]){const items=units(r);hideAll();let selected=[];const emit=()=>{if(!selected.length)return;pages.push({root:r,units:selected,label:selected[0].label});selected=[];hideAll()};
+   for(const r of groups[active]||[]){const items=units(r);hideAll();let selected=[];const emit=()=>{if(!selected.length)return;pages.push({root:r,units:selected,label:selected[0].label});selected=[];clearShown()};
     for(const item of items){
      if(item.single&&selected.length)emit();
      reveal(r,item);
