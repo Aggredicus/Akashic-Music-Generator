@@ -84,4 +84,24 @@ assert.equal(report.reviews.length,12);assert.ok(report.measurements.every(x=>x.
 assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
 console.log(JSON.stringify({councilBrowser:'passed',syntheticRoles:revealed.results.coverage,syntheticReviews:report.reviews.length,realSignal:report.measurements,externalRequests:0}));
 
+
+await js("document.getElementById('evStart').click()");
+const garden=await js("window.atlas.evolution.archive()");assert.equal(garden.nodes.length,9);
+assert.ok((await js("window.atlas.evolution.rankings()")).every(x=>x.objectives.length===4));
+await js("document.getElementById('evParent').value='1';document.getElementById('evGrow').click()");
+const grown=await js("window.atlas.evolution.archive()");assert.equal(grown.nodes.length,17);assert.equal(grown.nodes[9].parent,1);
+await js("document.getElementById('evChild').value='9';document.getElementById('evTrial').click()");
+await until(()=>js("window.atlas.council.state().ready && window.atlas.council.state().id!=="+JSON.stringify(blind.id)),30000);
+const eid=await js("window.atlas.council.state().id");const ef={trial:eid,reviews:[{clip:'A',role:'emotion',reviewer:'evolution-fixture',source:'human',text:'calm meditation',rating:3,confidence:4},{clip:'B',role:'emotion',reviewer:'evolution-fixture',source:'human',text:'luminous hope',rating:4,confidence:4}]};
+await js("document.getElementById('ccBulk').value="+JSON.stringify(JSON.stringify(ef))+";document.getElementById('ccBulkAdd').click();document.getElementById('ccReveal').click()");
+assert.ok(await js("window.atlas.council.state().revealed"));
+await js("document.getElementById('evCapture').click()");
+const archived=await js("window.atlas.evolution.archive()");assert.equal(archived.evidence.length,1);assert.equal(archived.evidence[0].node,9);
+await js("document.getElementById('evSave').click()");
+await until(async()=> (await readdir(dir)).includes('akashic-genealogy.json'));
+assert.deepEqual(JSON.parse(await readFile(join(dir,'akashic-genealogy.json'),'utf8')),archived);
+assert.deepEqual(await js("window.atlas.conductor.score()"),score);
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
+console.log(JSON.stringify({evolutionBrowser:'passed',nodes:archived.nodes.length,archivedReports:archived.evidence.length,originalConductorPreserved:true,externalRequests:0}));
+
 }finally{ws?.close();child.kill();await sleep(200);await rm(dir,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}

@@ -102,3 +102,26 @@ assert.equal(cc.ccAudioOK(cc.ccMetrics({...buf,getChannelData:()=>new Float32Arr
 assert.equal(cc.ccAudioOK(cc.ccMetrics({...buf,getChannelData:()=>new Float32Array([1,-1,0,0])})),false);
 assert.throws(()=>cc.ccMetrics({...buf,getChannelData:()=>new Float32Array([NaN,0,0,0])}));
 console.log(JSON.stringify({council:'passed',syntheticRoles:good.coverage,syntheticMean:good.mean,syntheticSemantic:good.semantic,trainedClipDistributions:learn.used,validatedSignal:true,sameTickCue:true}));
+
+
+/* Deterministic evolution and adversarial report integrity regressions. */
+const ev=vm.runInNewContext(script.slice(0,end)+'\n({evRoot,evMutate,evAnalyze,evValidate,evRecord,evRanks,evGenome,evReportMatch,ccNew,ccTraining,ccAdd,ccValidate,ccResults,conModel,conModelOK,fixedSeed,openingConfig,CC_KEYS})',{crypto:webcrypto});
+const ec={...ev.openingConfig,bpm:90,volume:.7,auto:true},es=ev.fixedSeed(Array.from({length:16},(_,i)=>i%12),171);
+const garden=ev.evRoot(es,ec,271828),clone=ev.evRoot(es,ec,271828);
+for(const g of [garden,clone]){assert.equal(ev.evMutate(g,0).length,8);assert.equal(ev.evMutate(g,1).length,8)}
+assert.equal(JSON.stringify(garden),JSON.stringify(clone));assert.equal(garden.nodes.length,17);assert.equal(garden.nodes[9].parent,1);assert.equal(garden.nodes[9].generation,2);assert.equal(new Set(garden.nodes.map(n=>ev.evGenome(n.c))).size,17);
+assert.deepEqual(Array.from(ev.evRanks([[1,0],[0,1],[0,0],[.5,.5],[1,1]])),[1,1,2,1,0]);
+const er=ev.evAnalyze(garden,ev.conModel());assert.ok(er.every(x=>x.objectives.every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&x.predicted===null));assert.ok(er.some(x=>x.rank===0));assert.equal(JSON.stringify(er),JSON.stringify(ev.evAnalyze(clone,ev.conModel())));
+const et=ev.ccNew(es,garden.nodes[0].c,garden.nodes[1].c,0,'abcdef0123456789');for(const clip of [0,1])ev.ccAdd(et,{clip,role:'emotion',reviewer:'fixture',source:'human',text:clip?'luminous hope':'calm peace',rating:4,confidence:4});et.revealed=true;
+assert.equal(ev.evReportMatch(garden,1,et),true);assert.throws(()=>ev.evRecord(garden,2,et));assert.equal(ev.evRecord(garden,1,et),1);assert.throws(()=>ev.evRecord(garden,1,et));
+assert.equal(JSON.stringify(ev.evValidate(JSON.parse(JSON.stringify(garden)))),JSON.stringify(garden));
+const trained=ev.ccTraining(et,ev.conModel());assert.ok(ev.conModelOK(trained.model));assert.equal(trained.model.seen.length,1);
+const altered=JSON.parse(JSON.stringify(et));altered.id='0123456789abcdef';altered.baseline=1;altered.clips.reverse();for(const r of altered.reviews)r.clip=1-r.clip;assert.throws(()=>ev.ccTraining(altered,trained.model),/already trained/);
+for(const mutate of [t=>t.clips[0].notes[0].p=(t.clips[0].notes[0].p+1)%12,t=>t.clips[0].cues[0].v.bright=.123,t=>t.clips[0].cues[0].c.h=.123]){const t=JSON.parse(JSON.stringify(et));mutate(t);assert.throws(()=>ev.ccValidate(t))}
+for(const mutate of [g=>g.nodes[9].parent=9,g=>g.nodes[9].generation=1,g=>g.nodes[9].c.bpm=140,g=>g.nodes[9].c.text='different',g=>g.evidence[0].node=2,g=>g.rng=-1]){const g=JSON.parse(JSON.stringify(garden));mutate(g);assert.throws(()=>ev.evValidate(g))}
+const em=ev.conModel();em.n=3;assert.ok(ev.evAnalyze(garden,em).every(x=>x.objectives.length===4&&x.predicted!==null));
+const echoTrial=ev.ccNew(es,ec,{...ec,a:'Jazz',b:'Jazz',h:.6},0,'1111111111111111');
+for(const role of ev.CC_KEYS)for(const clip of [0,1])ev.ccAdd(echoTrial,{clip,role,reviewer:'echo',source:'human',text:ec.text,rating:clip?5:3,confidence:5});
+assert.equal(ev.ccResults(echoTrial,[{clipped:0,peak:.5,rms:.1,dc:0},{clipped:0,peak:.5,rms:.1,dc:0}]).eligible,false);
+const cap=ev.evRoot(es,ec,4);while(cap.nodes.length<65)ev.evMutate(cap,0);assert.equal(cap.nodes.length,65);assert.throws(()=>ev.evMutate(cap,0));
+console.log(JSON.stringify({evolution:'passed',nodes:garden.nodes.length,paretoFront:er.filter(x=>x.rank===0).length,deterministic:true,archiveRoundtrip:true,duplicateTrainingBlocked:true,forgedScoreRejected:true,echoGateRejected:true,maxNodes:cap.nodes.length}));
