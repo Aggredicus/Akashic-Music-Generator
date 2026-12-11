@@ -207,4 +207,29 @@ assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)
 console.log(JSON.stringify({fugueBrowser:'passed',fourVoiceMidi:true,individualMidi:true,audio,externalRequests:0}));
 }
 
+
+{
+const {createServer}=await import('node:http'),{writeFile}=await import('node:fs/promises');
+const routes={'/reference-lab.html':['text/html',await readFile('reference-lab.html')],'/reference-lab.mjs':['text/javascript',await readFile('reference-lab.mjs')]};
+const server=createServer((req,res)=>{const item=routes[req.url];if(!item){res.writeHead(404);res.end();return}res.writeHead(200,{'Content-Type':item[0]});res.end(item[1])});
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok));try{
+const origin='http://127.0.0.1:'+server.address().port;
+await cdp('Page.navigate',{url:origin+'/reference-lab.html'});
+await until(()=>js("typeof document.getElementById('set')?.onclick==='function'"));
+await js("document.getElementById('link').value='https://youtu.be/dQw4w9WgXcQ?is=pK1gTw_6XTNIN1zt';document.getElementById('set').click()");
+assert.equal(await js("document.getElementById('reference').href"),'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+const n=16000,w=Buffer.alloc(44+n*2);w.write('RIFF');w.writeUInt32LE(w.length-8,4);w.write('WAVEfmt ',8);w.writeUInt32LE(16,16);w.writeUInt16LE(1,20);w.writeUInt16LE(1,22);w.writeUInt32LE(8000,24);w.writeUInt32LE(16000,28);w.writeUInt16LE(2,32);w.writeUInt16LE(16,34);w.write('data',36);w.writeUInt32LE(n*2,40);
+for(let i=0;i<n;i++)w.writeInt16LE(Math.round(9000*Math.sin(2*Math.PI*(i<8000?440:523.251)*i/8000)),44+2*i);
+const local=join(dir,'reference-fixture.wav');await writeFile(local,w);
+const doc=await cdp('DOM.getDocument'),node=await cdp('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'#audio'});await cdp('DOM.setFileInputFiles',{nodeId:node.nodeId,files:[local]});
+await js("document.getElementById('rights').checked=true;document.getElementById('duration').value='2';document.getElementById('analyze').click()");
+await until(()=>js("!document.getElementById('all').disabled"),30000);
+await js("document.getElementById('all').click();document.getElementById('json').click()");
+await until(async()=>{const a=await readdir(dir);return a.includes('reference-all.mid')&&a.includes('reference-score.json')});
+const report=JSON.parse(await readFile(join(dir,'reference-score.json'),'utf8'));assert.equal(report.reference.id,'dQw4w9WgXcQ');assert.deepEqual(report.parts[0].notes.map(n=>n.midi),[69,72]);assert.equal((await readFile(join(dir,'reference-all.mid'))).readUInt16BE(10),2);
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)||u.startsWith(origin+'/')));
+console.log(JSON.stringify({referenceBrowser:'passed',canonicalReference:true,localAudio:true,midi:true,noExternalRequests:true}));
+}finally{await new Promise(ok=>server.close(ok))}
+}
+
 }finally{ws?.close();child.kill();await sleep(200);await rm(dir,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}
