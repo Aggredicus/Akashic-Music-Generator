@@ -76,6 +76,30 @@ The training step averages recognized emotional labels per clip before updating 
 
 The dependency-free test suite includes synthetic policy fixtures and actual Chromium audio generation, WAV export, packet parsing and UI tests. Synthetic critic ratings are testing inputs, never real listening data.
 
+## Evolution Garden — population search and musical genealogy
+
+Plant a garden from the current Atlas configuration and a 32-bit mutation seed. Eight children are generated deterministically from the selected parent, with bounded changes to the two style presets, blend and harmony. The garden preserves prompt, musical seed, key, tempo and master volume so comparisons are matched. Choose any node as a parent and grow a new generation; exploration does not imply approval. The archive supports 65 nodes and 24 full Council reports.
+
+The descriptive Pareto objectives (all maximized) are:
+
+- Target-scale affinity, measured against the **root** tonal mask, rather than each candidate's own scale.
+- Melodic pitch-class diversity.
+- Novelty: mean distance to the three nearest other nodes in the 25-dimensional bounded musical descriptor space.
+- When the listener surrogate has at least three training samples and a recognized target, one minus predicted semantic distance.
+
+Front 1 contains non-dominated candidates; later fronts are obtained by successive removal of previous fronts. These are exploration heuristics, not a validated estimate of beauty, cultural authenticity, or actual listener preference. Novelty is relative to the current garden, not a global music database. Genomes are distinct according to the canonicalized style/blend/harmony representation, but different genomes can produce identical or similar audio. Rankings can change as the population or listener model changes; mutation is independent of the learned model.
+
+Select a child, then launch a blind audition against its recorded parent. The Council remains the only interface for evidence-based adoption. Reveal and archive the matching Council report, then export or import genealogy JSON. Imported evidence is historical, not a trusted approval token; re-render and evaluate fresh evidence before adopting. Genealogy contains all configuration and reviewer text and should be shared only intentionally.
+
+### Quality/security improvements
+
+- Council reports are checked against a fresh deterministic realization of each audition. Forged pitches or synthesis vectors are rejected instead of allowing adoption of settings that differ from the reviewed audio. Historical conductor scores continue to preserve realized notes without this restriction.
+- A local model ledger records up to 64 distinct canonical audition pairs and blocks retraining on an identical pair even if the labels or report ID change. The ledger travels with explicitly saved weights; models saved before this release do not contain past pair history. This is a bounded duplicate safeguard, not protection against deliberate storage editing or semantic near-duplicates.
+- Literal prompt echoes are excluded from the Council semantic acceptance calculation as well as training. This is not a robust plagiarism or hallucination detector.
+- Automated fixtures exercise deterministic mutation, Pareto sorting, malformed genealogies, forged scores, duplicate learning, and the original conductor/Council invariants. Chromium tests exercise actual audition rendering and the exported genealogy.
+
+Next research steps: maintain a larger persistent evidence dataset with held-out seeds and raters; calibrate critic reliability and uncertainty; learn multi-objective fitness from independent evidence rather than relying on proxies; allow explicitly authorized audio-model adapters; evolve rhythm and instrumentation separately under matched trials.
+
 ## Mathematical approach
 
 Let p be a sixteen-note melody, h a harmony parameter in [0,1], and s a style vector. A weighted search model can define a probability distribution:
