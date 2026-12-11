@@ -168,3 +168,15 @@ console.log(JSON.stringify({adapter:'passed',pathTraversalRejected:true,duplicat
 }finally{await rm(ad,{recursive:true,force:true})}
 
 }
+
+
+{
+const dm=vm.runInNewContext(script.slice(0,end)+'\n({DEMOS,demoPlan,demoSeeds,demoSchedule,DEMO_TIMBRES,encode})',{crypto:webcrypto});
+assert.equal(dm.DEMOS.length,30);assert.equal(new Set(dm.DEMOS.map(d=>d.tradition)).size,30);assert.equal(new Set(dm.DEMOS.map(d=>d.title)).size,30);
+const plans=dm.DEMOS.map(d=>dm.demoPlan(d));assert.equal(new Set(plans.map(p=>p.events.map(e=>e.m).join(','))).size,30);
+assert.equal(new Set(dm.DEMOS.map(d=>d.tone)).size,8);
+assert.ok(new Set(dm.DEMOS.map(d=>d.rhythm)).size>=20);assert.ok(dm.DEMOS.some(d=>d.scale.some(p=>p%1!==0)));
+for(const [i,d] of dm.DEMOS.entries()){const p=plans[i];assert.equal(p.events.length,64);assert.equal(p.events[63].m,d.tonic);assert.ok(p.length>=10&&p.length<120);assert.ok(p.events.every(e=>Number.isFinite(e.m)&&e.m>=48&&e.m<=96&&e.d>0));assert.ok(p.events.slice(1).every((e,j)=>e.t>=p.events[j].t+p.events[j].d-1e-9));assert.equal(JSON.stringify(p),JSON.stringify(dm.demoPlan(d)));
+const seeds=dm.demoSeeds(d);assert.equal(seeds.length,4);for(const s of seeds){assert.equal(s.base.length,16);assert.ok(s.base.every(p=>Number.isInteger(p)&&p>=0&&p<12));assert.ok(dm.encode(s.base)>=0n)}let voices=0,drums=0;dm.demoSchedule({master:{gain:{}},voice(...a){assert.ok(a.slice(0,4).every(Number.isFinite));assert.ok(a[1]>=0&&a[2]>0&&a[3]>0);voices++},drum(t,n,a){assert.ok(Number.isFinite(t)&&Number.isFinite(a));drums++}},d,p);assert.ok(voices>=64)}
+console.log(JSON.stringify({demos:'passed',tracks:30,distinctMelodies:30,notes:1920,timbres:8,minSeconds:Math.min(...plans.map(x=>x.length)),maxSeconds:Math.max(...plans.map(x=>x.length))}));
+}
