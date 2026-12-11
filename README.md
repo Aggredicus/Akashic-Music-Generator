@@ -4,7 +4,9 @@
 
 Akashic Music Generator is an experimental generative music instrument based on the idea that every finite melody within a defined musical alphabet has a unique mathematical address. Instead of storing an enormous library of songs, the instrument explores that space algorithmically.
 
-> Project status: initial repository setup. The standalone Harmonic Atlas prototype developed separately is not yet checked into this repository.
+> **Play:** [GitHub Pages demo](https://aggredicus.github.io/Akashic-Music-Generator/) (requires Pages to be enabled; deployment not yet verified). Alternatively, download [index.html](index.html) and open it in a modern browser.
+>
+> Project status: Harmonic Atlas v1.0, standalone browser release.
 
 ## The musical universe
 
@@ -20,7 +22,7 @@ A canonical de Bruijn cycle can contain every sixteen-note pitch-class sequence 
 
 ## Instrument vision
 
-The existing Harmonic Atlas prototype establishes the direction for this project:
+The Harmonic Atlas release implements the following:
 
 - **Uniform discovery:** cryptographically sourced random sampling with rejection sampling to avoid modulo bias.
 - **Live harmony:** a continuous control that moves between unconstrained chromatic discovery and weighted tonal exploration.
@@ -46,9 +48,9 @@ The uniform musical state also has an exact rank-one tensor representation and a
 
 ## Research roadmap
 
-1. Import and version the standalone Harmonic Atlas prototype.
-2. Publish a browser-playable demo via GitHub Pages.
-3. Add automated tests for unbiased sampling, exact addresses, harmonic weighting, and live control behavior.
+1. Expand the imported Harmonic Atlas prototype.
+2. Enable and verify the GitHub Pages deployment.
+3. Expand the automated model/security tests with cross-browser audio and accessibility coverage.
 4. Develop composable ontology and topology transforms for melody, rhythm, harmony, timbre, and cultural style.
 5. Investigate learned music and language embeddings using appropriately licensed datasets.
 6. Explore novel style intersections, explainable genre discovery, and reproducible composition.
@@ -60,7 +62,11 @@ The initial mathematical universe covers fixed-length pitch-class sequences, not
 
 ## Getting started
 
-The playable application and setup instructions will be added with the prototype import. No build dependencies or live deployment are present in this initial README-only commit.
+Open `index.html` in a modern browser, press Play, and type into the prompt field while moving the Harmony slider. Use Uniform draw for the exact raw seed; style blending and tonal transformations change its distribution. The original four-phrase Morning Star piece is included as playable synthesis.
+
+Run `node check.mjs` using Node 20+ for model and security checks. No runtime or test packages are required. GitHub Actions runs these checks on pull requests and pushes to main. When changing the inline script, update its SHA-256 CSP hash (the test detects a mismatch).
+
+For hosting, enable Settings → Pages → Deploy from a branch → main → /(root). The repository includes a `.nojekyll` marker for static publishing. The app is intentionally network-free and uses a restrictive CSP with a script hash and bounded text inputs; inline styles are permitted for the visualization. Browser audio and live controls were smoke-tested in desktop Chromium at a mobile viewport; actual mobile hardware and other browsers remain unverified. These checks are not a formal security audit.
 
 ## Project philosophy
 
