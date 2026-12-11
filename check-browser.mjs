@@ -81,6 +81,8 @@ await js("document.getElementById('ccSave').click()");
 await until(async()=> (await readdir(dir)).includes(stem+'-report.json'));
 const report=JSON.parse(await readFile(join(dir,stem+'-report.json'),'utf8'));
 assert.equal(report.reviews.length,12);assert.ok(report.measurements.every(x=>x.clipped===0));assert.ok(report.assessment.eligible);
+await js("document.getElementById('rlCapture').click()");
+assert.equal(await js("window.atlas.research.dataset().reports.length"),1);
 assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
 console.log(JSON.stringify({councilBrowser:'passed',syntheticRoles:revealed.results.coverage,syntheticReviews:report.reviews.length,realSignal:report.measurements,externalRequests:0}));
 
@@ -103,5 +105,29 @@ assert.deepEqual(JSON.parse(await readFile(join(dir,'akashic-genealogy.json'),'u
 assert.deepEqual(await js("window.atlas.conductor.score()"),score);
 assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
 console.log(JSON.stringify({evolutionBrowser:'passed',nodes:archived.nodes.length,archivedReports:archived.evidence.length,originalConductorPreserved:true,externalRequests:0}));
+
+
+await js("document.getElementById('rlCapture').click();document.getElementById('rlCapture').click()");
+assert.equal(await js("window.atlas.research.dataset().reports.length"),2);
+await js("document.getElementById('rlFit').click()");
+assert.equal(await js("window.atlas.research.summary().trainClips+window.atlas.research.summary().holdoutClips"),4);
+await js("document.getElementById('rlAudio').click()");
+assert.ok((await js("document.getElementById('rlSpectrum').textContent")).includes('centroid'));
+const labData=await js("window.atlas.research.dataset()");
+await js("document.getElementById('rlPersist').click()");
+assert.equal(await js("JSON.parse(localStorage.getItem(RL_STORE)).reports.length"),2);
+await js("document.getElementById('rlExport').click()");
+await until(async()=> (await readdir(dir)).includes('akashic-research-dataset.json'));
+assert.deepEqual(JSON.parse(await readFile(join(dir,'akashic-research-dataset.json'),'utf8')),labData);
+await js("document.getElementById('rlClear').click()");
+assert.equal(await js("window.atlas.research.dataset().reports.length"),0);
+assert.equal(await js("localStorage.getItem(RL_STORE)"),null);
+const doc=await cdp('DOM.getDocument');const field=await cdp('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'#rlImport'});
+await cdp('DOM.setFileInputFiles',{nodeId:field.nodeId,files:[join(dir,'akashic-research-dataset.json')]});
+await until(()=>js("window.atlas.research.dataset().reports.length===2"));
+assert.deepEqual(await js("window.atlas.research.dataset()"),labData);
+assert.deepEqual(await js("window.atlas.conductor.score()"),score);
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
+console.log(JSON.stringify({researchBrowser:'passed',reports:2,persistence:true,import:true,realSpectra:true,externalRequests:0}));
 
 }finally{ws?.close();child.kill();await sleep(200);await rm(dir,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}

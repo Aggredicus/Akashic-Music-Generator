@@ -125,3 +125,46 @@ for(const role of ev.CC_KEYS)for(const clip of [0,1])ev.ccAdd(echoTrial,{clip,ro
 assert.equal(ev.ccResults(echoTrial,[{clipped:0,peak:.5,rms:.1,dc:0},{clipped:0,peak:.5,rms:.1,dc:0}]).eligible,false);
 const cap=ev.evRoot(es,ec,4);while(cap.nodes.length<65)ev.evMutate(cap,0);assert.equal(cap.nodes.length,65);assert.throws(()=>ev.evMutate(cap,0));
 console.log(JSON.stringify({evolution:'passed',nodes:garden.nodes.length,paretoFront:er.filter(x=>x.rank===0).length,deterministic:true,archiveRoundtrip:true,duplicateTrainingBlocked:true,forgedScoreRejected:true,echoGateRejected:true,maxNodes:cap.nodes.length}));
+
+
+{
+/* Learning lab fixtures: simulated labels test partitioning and learning mechanics, not artistic quality. */
+const rl=vm.runInNewContext(script.slice(0,end)+'\n({rlNew,rlAdd,rlValidate,rlGroup,rlSplit,rlSamples,rlFit,rlAgreement,rlEmbed,rlRank,rlSpectrum,ccNew,ccAdd,fixedSeed,openingConfig,evRoot,evMutate,CC_KEYS})',{crypto:webcrypto});
+const research=rl.rlNew(),rc={...rl.openingConfig,bpm:90,volume:.7,auto:false};
+for(let i=0;i<12;i++){const seed=rl.fixedSeed(Array.from({length:16},(_,j)=>(i+j)%12),i+1),t=rl.ccNew(seed,{...rc,text:'luminous wisdom nebular'},{...rc,a:'Jazz',b:'Jazz',h:.6},i%2,i.toString(16).padStart(16,'0'));for(const clip of [0,1])for(const role of rl.CC_KEYS)for(const reviewer of ['fixture-1','fixture-2'])rl.ccAdd(t,{clip,role,reviewer,source:'human',text:clip===t.baseline?'calm peace':'luminous hope',rating:clip===t.baseline?3:4,confidence:4});t.revealed=true;rl.rlAdd(research,t)}
+assert.equal(research.reports.length,12);
+assert.equal(JSON.stringify(rl.rlValidate(JSON.parse(JSON.stringify(research)))),JSON.stringify(research));
+assert.throws(()=>rl.rlAdd(research,{...research.reports[0],id:'ffffffffffffffff'}));
+assert.throws(()=>rl.rlAdd(research,{...research.reports[0],id:'eeeeeeeeeeeeeeee',revealed:false}));
+const fit=rl.rlFit(research),trainGroups=new Set(research.reports.filter(t=>rl.rlSplit(t)==='train').map(rl.rlGroup)),testGroups=new Set(research.reports.filter(t=>rl.rlSplit(t)==='holdout').map(rl.rlGroup));
+assert.ok(trainGroups.size>0&&testGroups.size>0);assert.ok([...testGroups].every(g=>!trainGroups.has(g)));assert.equal(fit.summary.trainLabels,fit.summary.trainClips);assert.ok(fit.summary.holdoutLabels>0);
+assert.ok(Number.isFinite(fit.summary.semanticLoss)&&Number.isFinite(fit.summary.ratingMAE));assert.ok(Math.abs(fit.summary.uniformLoss-Math.log(9))<1e-12);assert.ok(fit.lex.some(x=>x.word==='nebular'&&x.groups>=2));assert.ok(rl.rlEmbed('nebular',fit.lex));assert.equal(rl.rlEmbed('unseenword',fit.lex),null);
+const modified=JSON.parse(JSON.stringify(research));for(const t of modified.reports.filter(t=>rl.rlSplit(t)==='holdout'))for(const r of t.reviews){r.text='experimental alien';r.rating=1}
+const f2=rl.rlFit(modified);assert.equal(JSON.stringify(fit.model),JSON.stringify(f2.model));assert.equal(JSON.stringify(fit.lex),JSON.stringify(f2.lex));assert.equal(JSON.stringify(rl.rlAgreement(research)),JSON.stringify(rl.rlAgreement(modified)));
+assert.ok(rl.rlAgreement(research).every(x=>x.mae===0&&x.n>0&&x.agreement<1));assert.equal(rl.rlFit(rl.rlNew()).summary.semanticLoss,null);
+const g2=rl.evRoot(research.reports[0].clips[0].seed,rc,271828);rl.evMutate(g2,0);const rr=rl.rlRank(g2,fit);assert.equal(rr.length,9);assert.ok(rr.every(x=>x.ratings.length===6&&x.ratings.every(v=>v>=1&&v<=5)&&x.rank>=0));
+const sine=new Float32Array(8192);for(let i=0;i<sine.length;i++)sine[i]=.2*Math.sin(2*Math.PI*1000*i/44100);
+const buf={length:sine.length,sampleRate:44100,numberOfChannels:2,getChannelData:()=>sine};const spectrum=rl.rlSpectrum(buf);assert.ok(Math.abs(spectrum.centroid-1000)<50);assert.ok(spectrum.bands[2]>.98);assert.ok(Math.abs(spectrum.bands.reduce((a,b)=>a+b,0)-1)<1e-9);assert.equal(rl.rlSpectrum({...buf,getChannelData:()=>new Float32Array(sine.length)}).centroid,null);
+assert.throws(()=>rl.rlSpectrum({...buf,getChannelData:()=>new Float32Array(sine.length).fill(NaN)}));
+console.log(JSON.stringify({research:'passed',synthetic:fit.summary,holdoutIsolation:true,lexiconIsolation:true,criticIsolation:true,learnedCandidates:rr.length,fftToneHz:spectrum.centroid}));
+
+
+/* Adapter tests use a deliberately synthetic process, not a real AI reviewer. */
+const {manifest,validateResponse,runAdapter}=await import('./review-adapter.mjs');
+const {mkdtemp,writeFile,rm}=await import('node:fs/promises');const {tmpdir}=await import('node:os');const {join}=await import('node:path');
+const ad=await mkdtemp(join(tmpdir(),'akashic-adapter-'));try{
+const trialId='1234567890abcdef',names=['A','B'].map(x=>'council-'+trialId+'-'+x+'.wav'),packet={version:'akashic-council-1',trial:trialId,files:names,roles:Object.fromEntries(rl.CC_KEYS.map(k=>[k,k]))};
+const wave=Buffer.alloc(48);wave.write('RIFF',0);wave.writeUInt32LE(40,4);wave.write('WAVEfmt ',8);wave.writeUInt32LE(16,16);wave.writeUInt16LE(1,20);wave.writeUInt16LE(2,22);wave.writeUInt32LE(44100,24);wave.writeUInt32LE(176400,28);wave.writeUInt16LE(4,32);wave.writeUInt16LE(16,34);wave.write('data',36);wave.writeUInt32LE(4,40);
+for(const n of names)await writeFile(join(ad,n),wave);
+const pp=join(ad,'blind.json');await writeFile(pp,JSON.stringify(packet));const input=await manifest(pp);assert.equal(input.clips.length,2);assert.ok(!('baseline' in input)&&!('prompt' in input));
+const reply={trial:trialId,reviews:[{clip:'A',role:'emotion',reviewer:'fixture-only',source:'audio-ai',text:'Synthetic adapter fixture; not audio evidence.',rating:null,confidence:1}]};
+assert.deepEqual(validateResponse(reply,trialId),reply);
+assert.throws(()=>validateResponse({...reply,trial:'other'},trialId));assert.throws(()=>validateResponse({...reply,reviews:[...reply.reviews,...reply.reviews]},trialId));
+const output=await runAdapter(input,process.execPath,['-e','process.stdin.resume();process.stdin.on("end",()=>console.log('+JSON.stringify(JSON.stringify(reply))+'))'],3000);assert.deepEqual(output,reply);
+await assert.rejects(runAdapter(input,process.execPath,['-e','process.stdout.write("x".repeat(40000))'],3000),/exceeds/);
+await assert.rejects(runAdapter(input,process.execPath,['-e','setTimeout(()=>{},5000)'],100),/timed out/);
+await writeFile(pp,JSON.stringify({...packet,files:['../secret.wav',names[1]]}));await assert.rejects(manifest(pp),/filenames/);
+console.log(JSON.stringify({adapter:'passed',pathTraversalRejected:true,duplicateRejected:true,outputBounded:true,timeoutEnforced:true,syntheticProcess:true}));
+}finally{await rm(ad,{recursive:true,force:true})}
+
+}
