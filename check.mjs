@@ -67,3 +67,38 @@ const wav=q.conPCM({numberOfChannels:2,length:3,sampleRate:44100,getChannelData:
 assert.equal(wav.buf.byteLength,56);assert.equal(new DataView(wav.buf).getUint32(24,true),44100);assert.equal(wav.clipped,0);assert.equal(wav.peak,.5);
 assert.ok(html.includes('id="conMessage" maxlength="512"')&&html.includes('id="conListen" maxlength="512"'));
 console.log(JSON.stringify({conductor:'passed',notes:restored.notes.length,cues:restored.cues.length,listenerTraining:[a.before,a.after],deterministicSchedule:true}));
+
+
+/* Council fixtures are synthetic acceptance-policy tests, not listening evidence. */
+const cc=vm.runInNewContext(script.slice(0,end)+'\n({ccNew,ccAdd,ccBulkAdd,ccValidate,ccResults,ccTraining,ccMetrics,ccAudioOK,ccDescribe,CC_KEYS,conModel,conModelOK,conNew,conCue,fixedSeed,openingConfig})',{crypto:webcrypto});
+const cfg2={...cc.openingConfig,bpm:90,volume:.7,auto:true};
+const seed2=cc.fixedSeed(Array.from({length:16},(_,i)=>i%12),171);
+const trial=cc.ccNew(seed2,cfg2,{...cfg2,a:'Jazz',b:'Jazz',h:.6,key:11,bpm:160,volume:1},1,'0123456789abcdef');
+assert.equal(trial.baseline,1);assert.equal(trial.clips[0].cues[0].c.key,cfg2.key);assert.equal(trial.clips[0].cues[0].c.bpm,cfg2.bpm);assert.equal(trial.clips[0].cues[0].c.volume,cfg2.volume);
+assert.equal(trial.clips[0].notes.length,16);assert.equal(trial.clips[1].notes.length,16);
+const timestamp=cc.conNew(seed2,cfg2);cc.conCue(timestamp,cfg2,.12345678);cc.conCue(timestamp,cfg2,.12345678);assert.equal(timestamp.cues[1].at,timestamp.cues[2].at);
+const signal=[{clipped:0,peak:.5,rms:.1,dc:0},{clipped:0,peak:.4,rms:.1,dc:0}];
+assert.equal(cc.ccResults(trial,signal).eligible,false);
+const review=(role,clip,rating=clip===0?4:3,confidence=4)=>({clip,role,reviewer:'fixture',source:'human',text:clip===0?'luminous wisdom folk':'calm meditation',rating,confidence});
+const pkt={trial:trial.id,reviews:cc.CC_KEYS.flatMap(role=>[review(role,0),review(role,1)])};
+assert.equal(cc.ccBulkAdd(trial,pkt),12);const good=cc.ccResults(trial,signal);assert.equal(good.eligible,true);assert.equal(good.coverage,6);assert.equal(good.mean,1);assert.ok(good.semantic.candidate<good.semantic.baseline);
+assert.throws(()=>cc.ccAdd(trial,review('emotion',0)));
+assert.throws(()=>cc.ccBulkAdd(trial,{trial:'wrong',reviews:[review('emotion',0)]}));
+const prior=trial.reviews.length;assert.throws(()=>cc.ccBulkAdd(trial,{trial:trial.id,reviews:[{...review('emotion',0),reviewer:'new'},{...review('harmony',0),rating:7}]}));assert.equal(trial.reviews.length,prior);
+const copy=()=>cc.ccValidate(JSON.parse(JSON.stringify(trial)));
+let t=copy();t.reviews.find(r=>r.role==='culture'&&r.clip===0).rating=null;assert.equal(cc.ccResults(t,signal).eligible,false);
+t=copy();t.reviews.find(r=>r.role==='culture'&&r.clip===0).confidence=2;assert.equal(cc.ccResults(t,signal).coverage,5);
+t=copy();t.reviews.find(r=>r.role==='culture'&&r.clip===0).rating=1;assert.equal(cc.ccResults(t,signal).regression,true);assert.equal(cc.ccResults(t,signal).eligible,false);
+t=copy();t.reviews.find(r=>r.role==='emotion'&&r.clip===0).text='unknownword';assert.equal(cc.ccResults(t,signal).semantic,null);assert.equal(cc.ccResults(t,signal).eligible,false);
+assert.equal(cc.ccResults(trial,[{...signal[0],clipped:1},signal[1]]).eligible,false);
+assert.equal(cc.ccResults(trial,null).eligible,false);
+assert.throws(()=>cc.ccTraining(trial,cc.conModel()));trial.revealed=true;
+const learn=cc.ccTraining(trial,cc.conModel());assert.equal(learn.used,2);assert.equal(learn.model.n,2);assert.ok(cc.conModelOK(learn.model));trial.trained=true;assert.throws(()=>cc.ccTraining(trial,learn.model));assert.throws(()=>cc.ccAdd(trial,{...review('emotion',0),reviewer:'late'}));
+assert.equal(JSON.stringify(copy()),JSON.stringify(trial));
+for(const mut of [x=>x.clips[0].cues[0].c.key=11,x=>x.clips[0].seed.base[0]=11,x=>x.reviews.push(x.reviews[0]),x=>x.reviews[0].source='unverified',x=>x.trained=true&&!(x.revealed=false),x=>x.clips[0].notes[0].p=12]){const bad=JSON.parse(JSON.stringify(trial));mut(bad);assert.throws(()=>cc.ccValidate(bad))}
+const sample=new Float32Array([.2,-.2,.2,-.2]);const buf={numberOfChannels:2,length:sample.length,sampleRate:44100,getChannelData:()=>sample};
+const stats=cc.ccMetrics(buf);assert.ok(cc.ccAudioOK(stats));assert.ok(Math.abs(stats.rms-.2)<1e-6);assert.equal(stats.correlation,1);assert.equal(stats.clipped,0);assert.equal(stats.dc,0);
+assert.equal(cc.ccAudioOK(cc.ccMetrics({...buf,getChannelData:()=>new Float32Array(4)})),false);
+assert.equal(cc.ccAudioOK(cc.ccMetrics({...buf,getChannelData:()=>new Float32Array([1,-1,0,0])})),false);
+assert.throws(()=>cc.ccMetrics({...buf,getChannelData:()=>new Float32Array([NaN,0,0,0])}));
+console.log(JSON.stringify({council:'passed',syntheticRoles:good.coverage,syntheticMean:good.mean,syntheticSemantic:good.semantic,trainedClipDistributions:learn.used,validatedSignal:true,sameTickCue:true}));
