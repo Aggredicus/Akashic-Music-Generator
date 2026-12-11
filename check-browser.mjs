@@ -175,4 +175,21 @@ assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)
 console.log(JSON.stringify({coverBrowser:'passed',arrangements:3,dropdown:true,wavExport:true,externalRequests:0}));
 }
 
+
+{
+await js("document.getElementById('coverSelect').value='33';document.getElementById('coverSelect').dispatchEvent(new Event('change'))");
+assert.equal(await js("document.getElementById('demoMidiPart').options.length"),3);
+await js("document.getElementById('demoMidiAll').click();document.getElementById('demoMidiPart').value='Bass';document.getElementById('demoMidiOne').click()");
+await until(async()=>{const a=await readdir(dir);return a.includes('akashic-demo-33-all.mid')&&a.includes('akashic-demo-33-bass.mid')},30000);
+for(const [file,n] of [['akashic-demo-33-all.mid',4],['akashic-demo-33-bass.mid',2]]){const b=await readFile(join(dir,file));assert.equal(b.toString('ascii',0,4),'MThd');assert.equal(b.readUInt16BE(10),n)}
+await js("document.getElementById('conMidiAll').click();document.getElementById('conMidiPart').value='Lead';document.getElementById('conMidiOne').click()");
+await until(async()=>{const a=await readdir(dir);return a.includes('akashic-session-all.mid')&&a.includes('akashic-session-lead.mid')},30000);
+assert.equal((await readFile(join(dir,'akashic-session-lead.mid'))).readUInt16BE(10),2);
+const comparison=await js("(async()=>{const stats=[];for(const enhanced of [false,true]){const b=await demoRender(COVERS[0],enhanced);let peak=0,s=0;for(let ch=0;ch<2;ch++)for(const x of b.getChannelData(ch)){if(!Number.isFinite(x))throw Error('nonfinite');peak=Math.max(peak,Math.abs(x));s+=x*x}stats.push({peak,rms:Math.sqrt(s/(2*b.length))})}return stats})()");
+assert.ok(comparison.every(s=>s.peak<1&&s.rms>.001));assert.notEqual(comparison[0].rms,comparison[1].rms);
+await js("document.getElementById('demoSound').value='legacy';document.getElementById('demoSound').dispatchEvent(new Event('change'))");assert.equal(await js("document.getElementById('demoSound').value"),'legacy');
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
+console.log(JSON.stringify({midiBrowser:'passed',allTracks:true,soloTrack:true,conductorExport:true,engineComparison:comparison,externalRequests:0}));
+}
+
 }finally{ws?.close();child.kill();await sleep(200);await rm(dir,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}
