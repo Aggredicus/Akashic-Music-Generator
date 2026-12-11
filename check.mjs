@@ -127,6 +127,7 @@ const cap=ev.evRoot(es,ec,4);while(cap.nodes.length<65)ev.evMutate(cap,0);assert
 console.log(JSON.stringify({evolution:'passed',nodes:garden.nodes.length,paretoFront:er.filter(x=>x.rank===0).length,deterministic:true,archiveRoundtrip:true,duplicateTrainingBlocked:true,forgedScoreRejected:true,echoGateRejected:true,maxNodes:cap.nodes.length}));
 
 
+{
 /* Learning lab fixtures: simulated labels test partitioning and learning mechanics, not artistic quality. */
 const rl=vm.runInNewContext(script.slice(0,end)+'\n({rlNew,rlAdd,rlValidate,rlGroup,rlSplit,rlSamples,rlFit,rlAgreement,rlEmbed,rlRank,rlSpectrum,ccNew,ccAdd,fixedSeed,openingConfig,evRoot,evMutate,CC_KEYS})',{crypto:webcrypto});
 const research=rl.rlNew(),rc={...rl.openingConfig,bpm:90,volume:.7,auto:false};
@@ -165,3 +166,5 @@ await assert.rejects(runAdapter(input,process.execPath,['-e','setTimeout(()=>{},
 await writeFile(pp,JSON.stringify({...packet,files:['../secret.wav',names[1]]}));await assert.rejects(manifest(pp),/filenames/);
 console.log(JSON.stringify({adapter:'passed',pathTraversalRejected:true,duplicateRejected:true,outputBounded:true,timeoutEnforced:true,syntheticProcess:true}));
 }finally{await rm(ad,{recursive:true,force:true})}
+
+}
