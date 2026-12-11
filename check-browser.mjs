@@ -26,7 +26,7 @@ await until(()=>js('!!window.atlas?.conductor'));
 await js("document.getElementById('conStart').click()");
 await until(()=>js("window.atlas.conductor.state().mode==='live' && window.atlas.conductor.state().notes>=3"));
 await js("document.getElementById('conMessage').value='bright folk; bpm=120'; document.getElementById('conSend').click(); document.getElementById('conMessage').value='calm jazz; key=F#; bpm=120; <img src=x onerror=alert(1)>'; document.getElementById('conSend').click()");
-await until(()=>js("window.atlas.conductor.score().notes.filter(n=>n.cue===2).length>=6"));
+try{await until(()=>js("window.atlas.conductor.score().notes.filter(n=>n.cue===2).length>=6"));}catch(e){console.error('Conductor diagnostic',await js("({status:document.getElementById('conStatus').textContent,state:window.atlas.conductor.state(),raw:conScore})"));throw e}
 await js("document.getElementById('conListen').value='peaceful calm folk'; document.getElementById('conListen').dispatchEvent(new Event('input'));document.getElementById('conReview').click();document.getElementById('conTrain').click()");
 assert.equal(await js("window.atlas.conductor.state().trained"),1);
 await js("document.getElementById('conBlind').checked=true");
@@ -46,4 +46,42 @@ await until(async()=> (await readdir(dir)).includes('akashic-session.wav'),30000
 const wav=await readFile(join(dir,'akashic-session.wav'));assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.toString('ascii',8,12),'WAVE');assert.equal(wav.readUInt32LE(24),44100);assert.equal(wav.readUInt16LE(22),2);
 assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)),'Unexpected external network request');
 console.log(JSON.stringify({browser:'passed',notes:score.notes.length,cues:score.cues.length,trained:1,offlineRender:comparison,wavBytes:wav.length,externalRequests:0}));
+
+await js("document.getElementById('ccStart').click()");
+await until(()=>js("window.atlas.council.state().ready"),30000);
+const blind=await js("window.atlas.council.state()");assert.ok(blind.id&&blind.ready&&!blind.revealed);assert.equal(await js("window.atlas.council.report()"),null);
+assert.equal(await js("document.getElementById('ccSetup').hidden"),true);
+await js("document.getElementById('ccPacket').click();document.getElementById('ccWavA').click();document.getElementById('ccWavB').click()");
+const stem='council-'+blind.id;
+await until(async()=>{const files=await readdir(dir);return ['-blind.json','-A.wav','-B.wav'].every(x=>files.includes(stem+x))},30000);
+const packet=JSON.parse(await readFile(join(dir,stem+'-blind.json'),'utf8'));
+assert.deepEqual(Object.keys(packet.roles),['emotion','harmony','rhythm','engineering','culture','originality']);
+assert.ok(!('baseline' in packet)&&!('clips' in packet)&&!('prompt' in packet));
+for(const label of ['A','B']){const b=await readFile(join(dir,stem+'-'+label+'.wav'));assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.readUInt32LE(24),44100)}
+await js("document.getElementById('ccPlayA').click()");
+await until(()=>js("!!ccSourceNode"));
+await js("document.getElementById('ccStop').click()");
+assert.equal(await js("!!ccSourceNode"),false);
+// Synthetic reviewers exercise the UI, not musical quality or independence.
+const mapping=await js("ccTrial.baseline");
+const fixture={trial:blind.id,reviews:Object.keys(packet.roles).flatMap(role=>[0,1].map(clip=>({clip:clip?'B':'A',role,reviewer:'test-listener',source:'human',text:clip===mapping?'calm meditation':'luminous wisdom folk <img src=x onerror=alert(1)>',rating:clip===mapping?3:4,confidence:4})))};
+await js("document.getElementById('ccBulk').value="+JSON.stringify(JSON.stringify(fixture))+";document.getElementById('ccBulkAdd').click()");
+assert.equal(await js("window.atlas.council.state().reviewCount"),12);
+await js("window.confirm=()=>true;document.getElementById('ccReveal').click()");
+const revealed=await js("window.atlas.council.state()");
+assert.ok(revealed.revealed&&revealed.results.audioPass&&revealed.results.eligible);
+assert.equal(revealed.results.coverage,6);assert.equal(await js("document.querySelectorAll('#ccEvidence img').length"),0);
+await js("document.getElementById('ccTrain').click()");
+assert.equal(await js("window.atlas.conductor.state().trained"),3);
+assert.ok(await js("window.atlas.council.report().trained"));
+await js("document.getElementById('ccApply').click()");
+assert.equal(await js("document.getElementById('status').textContent"),'Council challenger adopted · next performance uses matched settings');
+assert.deepEqual(await js("window.atlas.conductor.score()"),score);
+await js("document.getElementById('ccSave').click()");
+await until(async()=> (await readdir(dir)).includes(stem+'-report.json'));
+const report=JSON.parse(await readFile(join(dir,stem+'-report.json'),'utf8'));
+assert.equal(report.reviews.length,12);assert.ok(report.measurements.every(x=>x.clipped===0));assert.ok(report.assessment.eligible);
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
+console.log(JSON.stringify({councilBrowser:'passed',syntheticRoles:revealed.results.coverage,syntheticReviews:report.reviews.length,realSignal:report.measurements,externalRequests:0}));
+
 }finally{ws?.close();child.kill();await sleep(200);await rm(dir,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}

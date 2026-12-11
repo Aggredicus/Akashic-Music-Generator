@@ -6,7 +6,7 @@ Akashic Music Generator is an experimental generative music instrument based on 
 
 > **Play:** [GitHub Pages demo](https://aggredicus.github.io/Akashic-Music-Generator/) (requires Pages to be enabled; deployment not yet verified). Alternatively, download [index.html](index.html) and open it in a modern browser.
 >
-> Project status: Harmonic Atlas with Word Conductor and experimental listener QA.
+> Project status: Harmonic Atlas with Word Conductor, listener QA and the Council of Musical Critics.
 
 ## The musical universe
 
@@ -53,6 +53,28 @@ The listener can enter an interpretation during the performance and optionally r
 A small conditional neural surrogate (25 inputs, 10 tanh hidden units, 9 softmax outputs) predicts listener concept probabilities from realized pitch and synthesis descriptors. A logistic critic learns to distinguish the observed interpretation distribution from the predicted one. Explicit **Train listener model** updates the surrogate using cross-entropy and an adversarial penalty; no automatic learning is applied. Training uses 4–16 notes under the same cue. After three reviews, candidate configurations can be ranked by predicted semantic distance; the proposed cue must be applied manually and should be listened to again. The optional rating is logged, not optimized. This is a preliminary adversarially trained perceptual surrogate, not a GAN that synthesizes audio, and lower training loss is not proof of perceptual quality or generalization.
 
 Model weights can be saved locally, loaded, reset and undone for the last update. Prompts and reviews are not saved with the weights. The exported session does contain the chat and interpretation text. Nothing is transmitted by the app. An agent operating the UI may inspect a read-only score snapshot through `window.atlas.conductor.score()` and transport state through `window.atlas.conductor.state()`; these are not audio-analysis APIs. A model with actual audio perception is needed to generate an independent interpretation.
+
+## Council of Musical Critics — blind A/B quality lab
+
+The Council is an experimental, local-first QA and refinement workflow. It creates two matched sixteen-note auditions using the same target prompt, seed, tonal center, BPM and master volume. Choose a challenger style/harmony or use a proposal from the trained listener surrogate (three samples minimum). The baseline and challenger are randomly assigned to A/B with Web Crypto. The review view hides the mapping until review collection closes.
+
+1. Create a trial from the current Atlas settings or the last conductor cue.
+2. Listen to both clips, or export their WAV files and the blind reviewer instructions. Give a separate audio-capable reviewer only those three files, not the full report or prompt. The browser owner can inspect trial state, so blinding is procedural rather than cryptographic.
+3. Collect a rating (1–5 or abstain), confidence, independent evidence, stable reviewer ID, role and self-reported source. Paste structured reviewer JSON in the Council or enter observations manually. Duplicate same-reviewer/same-role/same-clip ratings are rejected. Packet import is atomic and trial-bound.
+4. Close the review collection and reveal the mapping. A report includes exact scores, reviews, audio measurements and the assessment. Reports are importable; imported audio is re-rendered and measured rather than trusting supplied measurements.
+5. Adopt a challenger only when the conservative acceptance gate passes. Adoption changes Atlas settings, not the saved conductor performance. After revealing the result, optionally train the listener surrogate from recognized non-echo emotional interpretations. Save the model explicitly and start a fresh trial for subsequent evaluation.
+
+The six reviewer roles are emotional expression, harmony, rhythm, sound engineering, cultural integrity, and originality. The app does not manufacture role opinions or independently verify reviewer identity, audio perception, or cultural expertise. An external human or genuinely audio-capable AI must provide the observations. A role can abstain. Cultural attribution and originality claims require additional external evidence.
+
+### Multi-objective acceptance policy
+
+For each role, the Council pairs baseline and challenger ratings from the same reviewer ID/source, excluding abstentions and confidence below 3/5. It computes the mean within-role rating difference and then weights the six role means equally. Adoption requires all six roles covered, mean improvement ≥0.25 points, no role regression greater than 0.5 points, recognized paired emotional interpretations with non-increasing ontology distance, and both audio renders passing basic signal checks (finite samples, no clipping, RMS >0.001, absolute DC <0.02).
+
+These thresholds are initial experimental policy, not empirically validated or a statistically powered test of artistic quality. A single reviewer can fill several roles, so coverage is not a guarantee of independence. Audio measurements are from actual rendered PCM: peak, RMS, clipping, DC offset, crest factor, stereo correlation, quiet fraction, zero crossings and duration. They do not measure cultural authenticity or subjective sound quality, and are not standards-compliant integrated loudness or true peak measurements. The user may separately inspect musical score descriptors (scale affinity, pitch diversity, interval histogram in the model).
+
+The training step averages recognized emotional labels per clip before updating the existing adversarial surrogate. The rating gate is not itself a differentiable GAN loss; no code, renderer, or ontology changes automatically. Evaluation precedes training; a trained-on trial is no longer held out. Saved weights and reports are local and user-controlled. A report can be copied or edited externally, so this is not a tamper-proof provenance system. Repeated imported copies can cause repeated training if the operator deliberately reuses them; maintain fresh trial evidence.
+
+The dependency-free test suite includes synthetic policy fixtures and actual Chromium audio generation, WAV export, packet parsing and UI tests. Synthetic critic ratings are testing inputs, never real listening data.
 
 ## Mathematical approach
 
