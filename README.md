@@ -173,6 +173,16 @@ Educational listening and cultural context: [Carnegie Hall Musical Explorers](ht
 
 The automated model checks verify all 30 distinct melody plans, durations, pitch bounds, scheduling and conversion to Atlas seeds. Browser checks render every complete track and verify finite, non-silent and non-clipped audio, dropdown behavior, transport isolation, and WAV export. They do not establish subjective or cultural quality.
 
+## Public-domain Covers
+
+The Covers dropdown shares the demo player, stop, WAV export and Atlas-transfer controls. Selecting an original demo clears the cover selection.
+
+The first entry, **Ode to Joy** by Ludwig van Beethoven (Ninth Symphony, 1824), includes three original accompaniments: Radiant Chamber (100 BPM), Quiet Plucked Strings (84 BPM) and Bronze Bells (112 BPM). All preserve the same 16-bar, 62-note hymn melody in D major and its dotted rhythms; the arrangements are not the full symphony or copies of recorded performances. The melody's range includes the lower A in the bridge. The cover arrangement engine is separate from the generic demo schedule so that original durations and octave positions remain intact.
+
+Melody reference: [Carnegie Hall, Ode to Joy](https://www.carnegiehall.org/Education/Programs/Link-Up/National-Program/The-Orchestra-Sings/Ode-to-Joy); [Peter Chubb's public-domain hymn edition, Mutopia 528](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=528). The synth accompaniment is newly written. No external audio samples are used. Only public-domain or appropriately licensed works should be added to this catalog.
+
+Atlas transfer preserves the chromatic note sequence (62 notes plus two final-tonic padding notes to fill four sixteen-note phrases), not the original timing or octave. Use dedicated cover playback or export to hear the intact melody.
+
 ## Mathematical approach
 
 Let p be a sixteen-note melody, h a harmony parameter in [0,1], and s a style vector. A weighted search model can define a probability distribution:
