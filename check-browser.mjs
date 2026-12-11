@@ -130,4 +130,34 @@ assert.deepEqual(await js("window.atlas.conductor.score()"),score);
 assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
 console.log(JSON.stringify({researchBrowser:'passed',reports:2,persistence:true,import:true,realSpectra:true,externalRequests:0}));
 
+
+{
+assert.equal(await js("document.getElementById('demoSelect').options.length"),30);
+const stats=[];
+for(let id=1;id<=30;id++){
+ const s=await js("(async()=>{const d=DEMOS["+String(id-1)+"],b=await demoRender(d);let peak=0,energy=0,clipped=0;for(let ch=0;ch<2;ch++){const a=b.getChannelData(ch);for(let i=0;i<a.length;i++){const x=a[i];if(!Number.isFinite(x))throw Error('Nonfinite demo sample');peak=Math.max(peak,Math.abs(x));energy+=x*x;clipped+=Math.abs(x)>=1}}return {id:d.id,peak,rms:Math.sqrt(energy/(b.length*2)),clipped,duration:b.duration}})()");
+ assert.equal(s.id,id);assert.ok(s.peak>0&&s.peak<1&&s.rms>.001&&s.clipped===0);stats.push(s);
+}
+await js("document.getElementById('demoSelect').value='7';document.getElementById('demoSelect').dispatchEvent(new Event('change'));document.getElementById('demoPlay').click()");
+await until(()=>js("window.atlas.demos.state().playing"),30000);
+assert.ok((await js("document.getElementById('demoStatus').textContent")).includes('Bronze Rain'));
+await js("document.getElementById('demoSelect').value='30';document.getElementById('demoSelect').dispatchEvent(new Event('change'))");
+assert.equal(await js("window.atlas.demos.state().playing"),false);
+await js("document.getElementById('demoPlay').click()");
+await until(()=>js("window.atlas.demos.state().playing"),30000);
+await js("document.getElementById('play').click()");
+await until(()=>js("window.atlas.state().playing"));
+assert.equal(await js("window.atlas.demos.state().playing"),false);
+await js("document.getElementById('stop').click();document.getElementById('demoAtlas').click()");
+const expected=await js("demoSeeds(DEMOS[29])[0].base");
+assert.deepEqual(await js("window.atlas.state().phrase"),expected);
+assert.equal(await js("window.atlas.state().config.h"),0);
+await js("document.getElementById('demoWav').click()");
+await until(async()=> (await readdir(dir)).includes('akashic-demo-30.wav'),30000);
+const dw=await readFile(join(dir,'akashic-demo-30.wav'));assert.equal(dw.toString('ascii',0,4),'RIFF');assert.equal(dw.readUInt32LE(24),44100);
+assert.deepEqual(await js("window.atlas.conductor.score()"),score);
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
+console.log(JSON.stringify({demoBrowser:'passed',tracks:stats.length,clippedSamples:stats.reduce((n,x)=>n+x.clipped,0),minRms:Math.min(...stats.map(x=>x.rms)),maxPeak:Math.max(...stats.map(x=>x.peak)),minSeconds:Math.min(...stats.map(x=>x.duration)),maxSeconds:Math.max(...stats.map(x=>x.duration)),dropdown:true,transportIsolation:true,atlasSeedTransfer:true,wavExport:true,externalRequests:0}));
+}
+
 }finally{ws?.close();child.kill();await sleep(200);await rm(dir,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}

@@ -128,6 +128,51 @@ The executable receives JSON on stdin containing absolute WAV paths, roles and a
 
 Real independent listening data, calibrated accuracy against qualified human reviewers, model-provider integration, richer rhythm/instrumentation mutation, production-level sound synthesis and large pretrained semantic embeddings remain research and integration work. The browser remains dependency-free and retains the strict script hash CSP. The training and adoption gates are not substitutes for an independent security audit.
 
+## Cultural demo library — 30 original musical studies
+
+Choose a region-grouped track in the **Cultural demo library** dropdown, then press **Play demo**. Each study has two composed sixteen-note motifs, a developed return and a closing phrase, for 64 lead notes. A dedicated offline synthesis arrangement uses distinct pitch collections, note durations, accent groupings, eight additive timbre palettes and several accompaniment patterns. Some studies use illustrative fractional-semitone tuning rather than 12-TET. The original Morning Star remains available separately.
+
+**Export WAV** renders a stereo 44.1 kHz 16-bit PCM recording; **Explore melody in Atlas** transfers four chromatic seed phrases, sets harmony to zero to preserve their pitch classes, and lets you transform them with the Atlas controls. The transfer rounds fractional pitches to the nearest chromatic pitch and uses the ordinary Atlas synthesis and rhythm, so it is not an exact recording of the demo. Dedicated demo playback ends after the arrangement rather than looping. Switching tracks stops the previous one.
+
+| # | Inspiration | Original composition | BPM | Approx. duration |
+|---:|---|---|---:|---:|
+| 1 | Hindustani classical | Dawn on the Yamuna | 78 | 48 s |
+| 2 | Carnatic classical | Lotus Courtyard | 104 | 30 s |
+| 3 | Chinese guzheng | Moon over the Reed Lake | 82 | 46 s |
+| 4 | Japanese koto | Winter Garden | 70 | 60 s |
+| 5 | Korean sanjo | Wind through the Pines | 88 | 43 s |
+| 6 | Mongolian long song | Sky without Borders | 60 | 94 s |
+| 7 | Javanese gamelan | Bronze Rain | 100 | 29 s |
+| 8 | Balinese gamelan | Sparks at Dusk | 138 | 19 s |
+| 9 | Vietnamese folk | Lanterns on the River | 84 | 45 s |
+| 10 | Arabic maqam | Jasmine Passage | 84 | 44 s |
+| 11 | Turkish makam | Copper Lantern | 100 | 35 s |
+| 12 | Persian dastgah | Rosewater Twilight | 76 | 56 s |
+| 13 | Armenian duduk | Apricot Valley | 66 | 84 s |
+| 14 | Mandé kora | Road to the Baobab | 112 | 25 s |
+| 15 | Ewe ensemble drumming | Crossing Rhythms | 116 | 19 s |
+| 16 | Shona mbira | Rain on the Courtyard | 110 | 20 s |
+| 17 | Ghanaian highlife | Market Morning | 118 | 25 s |
+| 18 | Moroccan Gnawa | Evening Caravan | 92 | 31 s |
+| 19 | Ethiopian azmari | Highland Lantern | 94 | 37 s |
+| 20 | Irish traditional reel | Heather on the Hill | 116 | 21 s |
+| 21 | Scottish traditional strathspey | Mist on the Moor | 98 | 41 s |
+| 22 | Andalusian flamenco | Ember and Cypress | 106 | 26 s |
+| 23 | Portuguese fado | Last Light in Alfama | 72 | 62 s |
+| 24 | Ashkenazi klezmer | A Lantern for the Road | 112 | 28 s |
+| 25 | Greek rebetiko | Harbor After Midnight | 96 | 33 s |
+| 26 | Andean huayno | Path above the Clouds | 114 | 25 s |
+| 27 | Mexican son jarocho | River of Sunlight | 132 | 19 s |
+| 28 | Brazilian choro | Café on the Corner | 126 | 22 s |
+| 29 | Argentine tango | The Quiet Platform | 102 | 34 s |
+| 30 | Jamaican reggae | Sun through the Palms | 90 | 38 s |
+
+These are newly composed instrumental **studies inspired by particular musical traditions**, not transcriptions, traditional songs, authentic performances or accurate instrument emulations. The rhythmic accents are simplified; modal collections alone do not define raga, maqam, makam or dastgah. Gamelan tuning varies by ensemble; the fractional scales here are illustrative approximations. No traditional recordings, samples, lyrics or restricted ritual material are included.
+
+Educational listening and cultural context: [Carnegie Hall Musical Explorers](https://www.carnegiehall.org/Education/Programs/Musical-Explorers/Digital/Musical-Traditions), [Smithsonian Folkways world recordings](https://folkways.si.edu/world/music), [UNESCO intangible cultural heritage lists](https://ich.unesco.org/en/lists), and [UNESCO Gamelan](https://ich.unesco.org/en/RL/gamelan-01607). These references are starting points for learning from practitioners, not endorsements or validation of the compositions.
+
+The automated model checks verify all 30 distinct melody plans, durations, pitch bounds, scheduling and conversion to Atlas seeds. Browser checks render every complete track and verify finite, non-silent and non-clipped audio, dropdown behavior, transport isolation, and WAV export. They do not establish subjective or cultural quality.
+
 ## Mathematical approach
 
 Let p be a sixteen-note melody, h a harmony parameter in [0,1], and s a style vector. A weighted search model can define a probability distribution:
