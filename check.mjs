@@ -184,9 +184,9 @@ console.log(JSON.stringify({demos:'passed',tracks:30,distinctMelodies:30,notes:1
 
 {
 const cv=vm.runInNewContext(script.slice(0,end)+'\n({COVERS,ODE_BARS,coverPlan,coverSchedule,demoSeeds})',{crypto:webcrypto});
-assert.equal(cv.COVERS.length,3);assert.equal(cv.ODE_BARS.length,16);assert.ok(cv.ODE_BARS.every(bar=>bar.reduce((s,x)=>s+x[1],0)===8));
+assert.equal(cv.COVERS.length,4);assert.equal(cv.ODE_BARS.length,16);assert.ok(cv.ODE_BARS.every(bar=>bar.reduce((s,x)=>s+x[1],0)===8));
 const melody=cv.coverPlan(cv.COVERS[0]).events;assert.equal(melody.length,62);assert.deepEqual(Array.from(melody.slice(0,15),e=>e.m),[66,66,67,69,69,67,66,64,62,62,64,66,66,64,64]);assert.equal(Math.min(...melody.map(e=>e.m)),57);
-for(const d of cv.COVERS){const p=cv.coverPlan(d);assert.deepEqual(Array.from(p.events,e=>e.m),Array.from(melody,e=>e.m));assert.equal(p.events.at(-1).m,62);assert.ok(Math.abs(p.length-(64*60/d.bpm+2.28))<1e-8);let calls=0;cv.coverSchedule({master:{gain:{}},voice(...a){assert.ok(a.slice(0,4).every(Number.isFinite));calls++}},d,p);assert.ok(calls>62);assert.equal(cv.demoSeeds(d).length,4)}
+for(const d of cv.COVERS.filter(d=>!d.fugue)){const p=cv.coverPlan(d);assert.deepEqual(Array.from(p.events,e=>e.m),Array.from(melody,e=>e.m));assert.equal(p.events.at(-1).m,62);assert.ok(Math.abs(p.length-(64*60/d.bpm+2.28))<1e-8);let calls=0;cv.coverSchedule({master:{gain:{}},voice(...a){assert.ok(a.slice(0,4).every(Number.isFinite));calls++}},d,p);assert.ok(calls>62);assert.equal(cv.demoSeeds(d).length,4)}
 console.log(JSON.stringify({covers:'passed',bars:16,notes:62,arrangements:3}));
 }
 
@@ -194,10 +194,28 @@ console.log(JSON.stringify({covers:'passed',bars:16,notes:62,arrangements:3}));
 {
 const mi=vm.runInNewContext(script.slice(0,end)+'\n({DEMOS,COVERS,midiDemo,midiConductor,midiEncode,midiVLQ,resonantCurve,resonantPartials,resonantDecay,RESONANT_TIMBRES,coverPlan,conNew,conNote,fixedSeed,openingConfig})',{crypto:webcrypto});
 function parse(buf){const b=Buffer.from(buf);assert.equal(b.toString('ascii',0,4),'MThd');assert.equal(b.readUInt32BE(4),6);assert.equal(b.readUInt16BE(8),1);assert.equal(b.readUInt16BE(12),960);const tracks=[];let p=14;while(p<b.length){assert.equal(b.toString('ascii',p,p+4),'MTrk');const end=p+8+b.readUInt32BE(p+4);p+=8;let time=0,name='',notes=0,bends=[],on=new Map(),pitches=[];const vlq=()=>{let n=0,v;do{v=b[p++];n=(n<<7)|(v&127)}while(v&128);return n};while(p<end){time+=vlq();const s=b[p++];if(s===255){const k=b[p++],l=vlq();if(k===3)name=b.toString('ascii',p,p+l);p+=l;continue}const k=s&240,ch=s&15,n=b[p++];if(k===192)continue;const v=b[p++];assert.ok(n<128&&v<128);if(k===224)bends.push(n+(v<<7));if(k===144&&v){assert.ok(!on.has(ch+':'+n));on.set(ch+':'+n,time);notes++;pitches.push(n)}if(k===128||k===144&&!v){assert.ok(on.has(ch+':'+n));assert.ok(time>on.get(ch+':'+n));on.delete(ch+':'+n)}}assert.equal(p,end);assert.equal(on.size,0);tracks.push({name,notes,bends,pitches})}assert.equal(tracks.length,b.readUInt16BE(10));return tracks}
-for(const d of [...mi.DEMOS,...mi.COVERS]){const parts=mi.midiDemo(d),all=parse(mi.midiEncode(parts,d.bpm));assert.equal(all.length,parts.length+1);assert.ok(all.slice(1).every(t=>t.notes>0));for(const part of parts){const tr=parse(mi.midiEncode([part],d.bpm));assert.equal(tr.length,2);assert.equal(tr[1].name,part.name)}if(d.cover){const lead=all.find(t=>t.name==='Lead');assert.deepEqual(lead.pitches,Array.from(mi.coverPlan(d).events,e=>e.m));assert.equal(lead.notes,62)}}
+for(const d of [...mi.DEMOS,...mi.COVERS]){const parts=mi.midiDemo(d),all=parse(mi.midiEncode(parts,d.bpm));assert.equal(all.length,parts.length+1);assert.ok(all.slice(1).every(t=>t.notes>0));for(const part of parts){const tr=parse(mi.midiEncode([part],d.bpm));assert.equal(tr.length,2);assert.equal(tr[1].name,part.name)}if(d.cover&&!d.fugue){const lead=all.find(t=>t.name==='Lead');assert.deepEqual(lead.pitches,Array.from(mi.coverPlan(d).events,e=>e.m));assert.equal(lead.notes,62)}}
 const bronze=mi.midiDemo(mi.COVERS[2]);assert.deepEqual(Array.from(bronze,p=>p.name),['Lead','Accompaniment','Bass']);const micro=parse(mi.midiEncode(mi.midiDemo(mi.DEMOS[6]),mi.DEMOS[6].bpm));assert.ok(micro.some(t=>t.bends.some(x=>x!==8192)));
 const cfg={...mi.openingConfig,bpm:90,volume:.7,auto:true},s=mi.conNew(mi.fixedSeed(Array.from({length:16},(_,i)=>i%12),171),cfg);for(let i=0;i<16;i++)mi.conNote(s,i/3);const session=mi.midiConductor(s);assert.ok(session.some(p=>p.name==='Harmony pad'));assert.ok(session.some(p=>p.name==='Bass'));assert.equal(parse(mi.midiEncode(session,120)).length,session.length+1);
 const cv=mi.resonantCurve();assert.ok(cv.every(Number.isFinite));assert.equal(cv[0],-1);assert.equal(cv.at(-1),1);assert.equal(cv[(cv.length-1)/2],0);assert.ok(cv.every((v,i)=>i===0||v>=cv[i-1]));
 assert.ok(mi.RESONANT_TIMBRES.metal.p.every(([r])=>r===.5||Number.isInteger(r)));assert.ok(mi.resonantDecay(6,1,1)<mi.resonantDecay(1,1,1));assert.ok(mi.resonantPartials([[1,1],[100,1]],69,44100).length===1);
-console.log(JSON.stringify({midi:'passed',catalog:33,perInstrument:true,allTracks:true,microtonalPitchBends:true,conductor:true,tunedBellModes:true,antiAliasingGuard:true}));
+console.log(JSON.stringify({midi:'passed',catalog:34,perInstrument:true,allTracks:true,microtonalPitchBends:true,conductor:true,tunedBellModes:true,antiAliasingGuard:true}));
+}
+
+
+{
+const fg=vm.runInNewContext(script.slice(0,end)+'\n({FUGUE,FUGUE_VOICES,fuguePlan,fugueSchedule,demoSeeds,midiDemo,midiEncode})',{crypto:webcrypto});
+const voices=fg.FUGUE_VOICES,plan=fg.fuguePlan(fg.FUGUE);
+assert.deepEqual(Array.from(voices,v=>v.name),['Soprano','Alto','Tenor','Bass']);
+assert.deepEqual(Array.from(voices,v=>v.notes.length),[244,253,214,187]);
+assert.deepEqual(Array.from(voices,v=>v.notes[0][0]),[64,0,192,128]);
+assert.deepEqual(Array.from(voices,v=>v.notes[0][2]),[69,62,57,50]);
+assert.deepEqual(Array.from(voices,v=>v.notes.at(-1)[2]),[74,66,57,50]);
+for(const v of voices){assert.equal(v.notes.at(-1)[0]+v.notes.at(-1)[1],1248);for(let i=0;i<v.notes.length;i++){const [t,d,m]=v.notes[i];assert.ok(Number.isInteger(t)&&Number.isInteger(d)&&d>0&&m>=38&&m<=82);if(i)assert.ok(t>=v.notes[i-1][0]+v.notes[i-1][1])}}
+assert.equal(plan.events.length,898);assert.ok(Math.abs(plan.length-158.48)<1e-9);
+let concurrent=0;for(const e of plan.events)concurrent=Math.max(concurrent,plan.events.filter(n=>n.t<=e.t&&e.t<n.t+n.d-1e-8).length);assert.equal(concurrent,4);
+const calls=[];fg.fugueSchedule({master:{gain:{}},voice(...a){calls.push(a)}},fg.FUGUE,plan);assert.equal(calls.length,898);assert.ok(calls.every(a=>a.slice(0,4).every(Number.isFinite)));
+const parts=fg.midiDemo(fg.FUGUE);assert.equal(parts.length,4);assert.deepEqual(Array.from(parts,p=>p.program),[40,41,42,43]);for(let i=0;i<4;i++){assert.deepEqual(Array.from(parts[i].notes,n=>[n.t*8,n.d*8,n.m]),Array.from(voices[i].notes,n=>Array.from(n)));assert.equal(Buffer.from(fg.midiEncode([parts[i]],120)).readUInt16BE(10),2)}
+assert.equal(Buffer.from(fg.midiEncode(parts,120)).readUInt16BE(10),5);assert.throws(()=>fg.demoSeeds(fg.FUGUE),/monophonic/);
+console.log(JSON.stringify({fugue:'passed',bars:78,voices:4,notes:898,maxPolyphony:concurrent,scoreDuration:156,renderDuration:plan.length}));
 }

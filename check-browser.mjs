@@ -162,7 +162,7 @@ console.log(JSON.stringify({demoBrowser:'passed',tracks:stats.length,clippedSamp
 
 
 {
-assert.equal(await js("document.getElementById('coverSelect').options.length"),4);
+assert.equal(await js("document.getElementById('coverSelect').options.length"),5);
 for(const id of [31,32,33]){const r=await js("(async()=>{const b=await demoRender(COVERS["+String(id-31)+"]);let peak=0,sum=0;for(let ch=0;ch<2;ch++)for(const x of b.getChannelData(ch)){if(!Number.isFinite(x))throw Error('invalid');peak=Math.max(peak,Math.abs(x));sum+=x*x}return {peak,rms:Math.sqrt(sum/(b.length*2)),duration:b.duration}})()");assert.ok(r.peak<1&&r.rms>.001)}
 await js("document.getElementById('coverSelect').value='31';document.getElementById('coverSelect').dispatchEvent(new Event('change'));document.getElementById('demoPlay').click()");
 await until(()=>js("window.atlas.demos.state().playing"),30000);
@@ -190,6 +190,21 @@ assert.ok(comparison.every(s=>s.peak<1&&s.rms>.001));assert.notEqual(comparison[
 await js("document.getElementById('demoSound').value='legacy';document.getElementById('demoSound').dispatchEvent(new Event('change'))");assert.equal(await js("document.getElementById('demoSound').value"),'legacy');
 assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
 console.log(JSON.stringify({midiBrowser:'passed',allTracks:true,soloTrack:true,conductorExport:true,engineComparison:comparison,externalRequests:0}));
+}
+
+
+{
+await js("document.getElementById('coverSelect').value='34';document.getElementById('coverSelect').dispatchEvent(new Event('change'));document.getElementById('demoSound').value='resonant';document.getElementById('demoSound').dispatchEvent(new Event('change'))");
+assert.equal(await js("window.atlas.demos.selected()"),34);
+assert.equal(await js("document.getElementById('demoAtlas').disabled"),true);
+assert.equal(await js("document.getElementById('demoMidiPart').options.length"),4);
+await js("document.getElementById('demoMidiAll').click();document.getElementById('demoMidiPart').value='Tenor';document.getElementById('demoMidiOne').click()");
+await until(async()=>{const a=await readdir(dir);return a.includes('akashic-demo-34-all.mid')&&a.includes('akashic-demo-34-tenor.mid')},30000);
+assert.equal((await readFile(join(dir,'akashic-demo-34-all.mid'))).readUInt16BE(10),5);assert.equal((await readFile(join(dir,'akashic-demo-34-tenor.mid'))).readUInt16BE(10),2);
+const audio=await js("(async()=>{const b=await demoRender(FUGUE);let peak=0,energy=0,clipped=0;for(let c=0;c<2;c++)for(const x of b.getChannelData(c)){if(!Number.isFinite(x))throw Error('Invalid sample');peak=Math.max(peak,Math.abs(x));energy+=x*x;clipped+=Math.abs(x)>=1}return {duration:b.duration,peak,rms:Math.sqrt(energy/(2*b.length)),clipped}})()");
+assert.ok(audio.duration>158&&audio.duration<159&&audio.peak<1&&audio.rms>.001&&audio.clipped===0);
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
+console.log(JSON.stringify({fugueBrowser:'passed',fourVoiceMidi:true,individualMidi:true,audio,externalRequests:0}));
 }
 
 }finally{ws?.close();child.kill();await sleep(200);await rm(dir,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}
