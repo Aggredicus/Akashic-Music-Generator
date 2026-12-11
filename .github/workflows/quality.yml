@@ -15,3 +15,5 @@ jobs:
           persist-credentials: false
       - name: Verify model and security invariants
         run: node check.mjs
+      - name: Verify live conductor in Chromium
+        run: node --experimental-websocket check-browser.mjs
