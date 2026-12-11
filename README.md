@@ -100,6 +100,34 @@ Select a child, then launch a blind audition against its recorded parent. The Co
 
 Next research steps: maintain a larger persistent evidence dataset with held-out seeds and raters; calibrate critic reliability and uncertainty; learn multi-objective fitness from independent evidence rather than relying on proxies; allow explicitly authorized audio-model adapters; evolve rhythm and instrumentation separately under matched trials.
 
+## Learning laboratory — persistent evidence and held-out evaluation
+
+Collect revealed Council reports into a local dataset of up to 64 unique audition pairs. Explicitly save or load it on this device, or import/export versioned JSON. Clear removes the saved dataset as well. Reports contain prompts and reviewer observations: share intentionally. Local storage quotas vary; export JSON if browser persistence fails.
+
+The laboratory deterministically assigns the original 16-note seed address to training or holdout (approximately 80/20). All reports with the same seed address share a partition. Fit creates a fresh adversarial listener surrogate using only training labels. Held-out semantic cross-entropy is reported against a uniform baseline; held-out role-rating MAE is compared with the training mean. A bounded nearest-neighbor predictor estimates each role rating where at least three training examples have ratings. Critic calibration is a shrunk leave-one-reviewer-out peer-agreement measure on training trials, not correctness, authority or an automatic voting weight.
+
+A small learned lexicon estimates word-to-perceived-concept associations from training reviews across at least two seed groups. It can supplement fixed ontology embeddings and recognize previously unknown words. It is not a pretrained general-language embedding model. The learned ranker uses predicted role ratings, semantic alignment, root tonal affinity and population novelty to select promising garden branches for subsequent mutation and blind evaluation. This is surrogate-guided parameter evolution, not evolution of neural network weights or proof of better music.
+
+The holdout partition is fixed and useful for regression monitoring, but repeated inspection can cause adaptive overfitting. Different seeds can also produce similar audio. A future independent test corpus with disjoint reviewers and audio clusters is needed for scientific claims. Synthetic test fixtures are never collected as real listening evidence.
+
+### Actual audio analysis
+
+Analyze a revealed Council trial to compute Hann-windowed 1024-point FFT descriptors from actual rendered stereo audio mixed to mono: power centroid, 85% power rolloff and five frequency-band fractions. At most approximately 96 sampled frames are used for bounded work. These supplement the existing peak, RMS and clipping checks; they are not mastering, perceptual quality, or standardized loudness measures.
+
+### Explicit audio-agent integration
+
+The browser stays offline. Export the blind reviewer packet and its two WAV files into one directory, then optionally invoke a **trusted audio-capable executable you provide**:
+
+```sh
+node review-adapter.mjs council-TRIAL-blind.json response.json -- /path/to/trusted-reviewer
+```
+
+The executable receives JSON on stdin containing absolute WAV paths, roles and a response schema. It must listen to the clips and return only JSON on stdout. The bridge checks packet/file structure, rejects unexpected filenames and symlinks, validates response schema and duplicate reviews, imposes a timeout and output bound, and refuses to overwrite the response file. Paste the response into Council's external reviewer import. The executable runs with your ordinary OS privileges and can access your files/network; this is **not a sandbox**. Only run software you trust and only transmit audio when authorized. No provider, credentials or actual autonomous audio model is bundled or tested. The integration tests use a clearly identified synthetic process.
+
+### Remaining research limitations
+
+Real independent listening data, calibrated accuracy against qualified human reviewers, model-provider integration, richer rhythm/instrumentation mutation, production-level sound synthesis and large pretrained semantic embeddings remain research and integration work. The browser remains dependency-free and retains the strict script hash CSP. The training and adoption gates are not substitutes for an independent security audit.
+
 ## Mathematical approach
 
 Let p be a sixteen-note melody, h a harmony parameter in [0,1], and s a style vector. A weighted search model can define a probability distribution:
