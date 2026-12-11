@@ -6,7 +6,7 @@ Akashic Music Generator is an experimental generative music instrument based on 
 
 > **Play:** [GitHub Pages demo](https://aggredicus.github.io/Akashic-Music-Generator/) (requires Pages to be enabled; deployment not yet verified). Alternatively, download [index.html](index.html) and open it in a modern browser.
 >
-> Project status: Harmonic Atlas v1.0, standalone browser release.
+> Project status: Harmonic Atlas with Word Conductor and experimental listener QA.
 
 ## The musical universe
 
@@ -33,6 +33,26 @@ The Harmonic Atlas release implements the following:
 - **Browser synthesis:** generate sound locally with no required external AI service.
 
 The original demonstration composition, *The Garden of the Morning Star*, explores luminous, contemplative, folk-inspired musical ideas.
+
+## Word Conductor — timed conversational performance
+
+Open the **Conductor's journal** and press **New session**. Send a message to cue the next note. The journal records when a message was sent, when it became effective, and when a cue was superseded by another message before the next note. Atlas replies show the resolved style blend, tonal center, tempo and harmony. This is a local semantic control system, not an external chatbot.
+
+Try:
+
+- `A luminous meditation with folk roots; key=D; bpm=88; harmony=80`
+- `Calm jazz and celestial ambient textures; key=F#; bpm=104`
+- `Epic electronic awakening; harmony=40`
+
+Each session captures the exact seed and quantiles, resolved configuration and synthesis vectors, scheduled note times and realized pitches, and timestamped listener reviews. Export JSON, import it later, replay it, or render a stereo 44.1 kHz PCM WAV offline. Rendering does not depend on the current listener model. The versioned score format is `akashic-conductor-1`; the engine should preserve these semantics or explicitly version future incompatible changes. Session length is capped at three minutes (plus a natural synthesis tail). The score reproduces scheduled audio, not microphone recordings, speaker acoustics, or an abruptly truncated live note. Browser audio implementations can vary.
+
+### Independent listening and recursive QA
+
+The listener can enter an interpretation during the performance and optionally rate sound quality. Blind listener view hides conductor text and the live comparison, but is not a security boundary; for genuinely blind assessment, give a separate listener the audio without the prompt. The fixed nine-concept ontology compares target and interpretation using 75% Hellinger distance plus 25% normalized Euclidean distance between projected style prototypes. Unknown vocabulary abstains rather than falsely reporting a match. Literal echoes are excluded from model training.
+
+A small conditional neural surrogate (25 inputs, 10 tanh hidden units, 9 softmax outputs) predicts listener concept probabilities from realized pitch and synthesis descriptors. A logistic critic learns to distinguish the observed interpretation distribution from the predicted one. Explicit **Train listener model** updates the surrogate using cross-entropy and an adversarial penalty; no automatic learning is applied. Training uses 4–16 notes under the same cue. After three reviews, candidate configurations can be ranked by predicted semantic distance; the proposed cue must be applied manually and should be listened to again. The optional rating is logged, not optimized. This is a preliminary adversarially trained perceptual surrogate, not a GAN that synthesizes audio, and lower training loss is not proof of perceptual quality or generalization.
+
+Model weights can be saved locally, loaded, reset and undone for the last update. Prompts and reviews are not saved with the weights. The exported session does contain the chat and interpretation text. Nothing is transmitted by the app. An agent operating the UI may inspect a read-only score snapshot through `window.atlas.conductor.score()` and transport state through `window.atlas.conductor.state()`; these are not audio-analysis APIs. A model with actual audio perception is needed to generate an independent interpretation.
 
 ## Mathematical approach
 
@@ -64,7 +84,7 @@ The initial mathematical universe covers fixed-length pitch-class sequences, not
 
 Open `index.html` in a modern browser, press Play, and type into the prompt field while moving the Harmony slider. Use Uniform draw for the exact raw seed; style blending and tonal transformations change its distribution. The original four-phrase Morning Star piece is included as playable synthesis.
 
-Run `node check.mjs` using Node 20+ for model and security checks. No runtime or test packages are required. GitHub Actions runs these checks on pull requests and pushes to main. When changing the inline script, update its SHA-256 CSP hash (the test detects a mismatch).
+Run `node check.mjs` using Node 20+ for model and security checks. Run `node --experimental-websocket check-browser.mjs` for the Chromium integration test (Chromium/Chrome and Node 22 or a compatible Node 20 release required). No runtime or test packages are required. GitHub Actions runs these checks on pull requests and pushes to main. When changing the inline script, update its SHA-256 CSP hash (the test detects a mismatch).
 
 For hosting, enable Settings → Pages → Deploy from a branch → main → /(root). The repository includes a `.nojekyll` marker for static publishing. The app is intentionally network-free and uses a restrictive CSP with a script hash and bounded text inputs; inline styles are permitted for the visualization. Browser audio and live controls were smoke-tested in desktop Chromium at a mobile viewport; actual mobile hardware and other browsers remain unverified. These checks are not a formal security audit.
 
