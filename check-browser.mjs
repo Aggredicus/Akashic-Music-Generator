@@ -229,6 +229,7 @@ console.log(JSON.stringify({fugueBrowser:'passed',fourVoiceMidi:true,individualM
 const {createServer}=await import('node:http'),{writeFile}=await import('node:fs/promises');
 const routes={'/reference-lab.html':['text/html',await readFile('reference-lab.html')],'/reference-lab.mjs':['text/javascript',await readFile('reference-lab.mjs')],'/src/studio-deck.js':['text/javascript',await readFile('src/studio-deck.js')]};
 const server=createServer((req,res)=>{const item=routes[req.url];if(!item){res.writeHead(404);res.end();return}res.writeHead(200,{'Content-Type':item[0]});res.end(item[1])});
+const sockets=new Set();server.on('connection',socket=>{sockets.add(socket);socket.once('close',()=>sockets.delete(socket))});
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));try{
 const origin='http://127.0.0.1:'+server.address().port;
 await cdp('Page.navigate',{url:origin+'/reference-lab.html'});
@@ -246,7 +247,12 @@ await until(async()=>{const a=await readdir(dir);return a.includes('reference-al
 const report=JSON.parse(await readFile(join(dir,'reference-score.json'),'utf8'));assert.equal(report.reference.id,'dQw4w9WgXcQ');assert.deepEqual(report.parts[0].notes.map(n=>n.midi),[69,72]);assert.equal((await readFile(join(dir,'reference-all.mid'))).readUInt16BE(10),2);
 assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)||u.startsWith(origin+'/')));
 console.log(JSON.stringify({referenceBrowser:'passed',canonicalReference:true,localAudio:true,midi:true,noExternalRequests:true}));
-}finally{await new Promise(ok=>server.close(ok))}
+}finally{
+// Chromium may leave speculative or keep-alive sockets open after all assertions.
+// Stop accepting connections before destroying existing test-only sockets.
+await new Promise((ok,no)=>{server.close(err=>err?no(err):ok());server.closeAllConnections();for(const socket of sockets)socket.destroy()});
+console.log(JSON.stringify({referenceServerCleanup:'passed'}));
+}
 }
 
 }finally{ws?.close();child.kill();await sleep(200);await rm(dir,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}
