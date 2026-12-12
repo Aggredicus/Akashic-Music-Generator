@@ -29,9 +29,18 @@ const studioViewportChecks=[];
 for(const [width,height] of [[997,448],[390,844],[360,640],[844,390],[1440,900]]){
  await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
  await sleep(100);
- const result=await js(`(()=>{const required={perform:['studioPad','prompt','studioWonder','studioGuide'],shape:['styleA','styleB','mix','harmony','key','tempo','volume'],conduct:['conSessions','conName','conRename','conDelete','conJournalPrev','conJournalNext','conStart','conStop','conMessage','conSend','conListen','conReview','conJSON','conWAV','conMidiAll','conBlind'],library:['demoSelect','coverSelect','demoSound','demoPlay','demoMidiAll','demoWav','songUpload','songAnalyze','songPerform'],explore:['addr','prefix','radar'],council:['ccStart','ccLearned','ccImport'],garden:['evStart','evGrow','evImport'],learn:['rlCapture','rlFit','rlExport']};const problems=[],counts={};for(const [workspace,ids] of Object.entries(required)){window.atlas.studio.show(workspace);const seen=new Set(),pages=window.atlas.studio.state().count;counts[workspace]=pages;for(let i=0;i<pages;i++){const page=document.getElementById('studioPage');page.value=String(i);page.dispatchEvent(new Event('change'));const bottom=document.getElementById('studioPager').getBoundingClientRect().top;for(const el of document.querySelectorAll('main .panel button,main .panel input,main .panel select,main .panel textarea,main .panel svg,main .panel [tabindex="0"]')){const r=el.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(el).visibility==='hidden')continue;if(el.id)seen.add(el.id);if(r.bottom>bottom+1||r.left< -1||r.right>innerWidth+1)problems.push(workspace+':'+i+':'+(el.id||el.textContent.slice(0,12))+':'+Math.round(r.bottom)+'>'+Math.round(bottom))}if(document.scrollingElement.scrollHeight>innerHeight+2||document.scrollingElement.scrollWidth>innerWidth+2)problems.push(workspace+':document overflow')}for(const id of ids)if(!seen.has(id))problems.push(workspace+':unreachable '+id)}window.atlas.studio.show('perform');return{counts,problems}})()`);
+ const result=await js(`(()=>{const required={perform:['studioPad','prompt','studioWonder','studioGuide'],shape:['styleA','styleB','mix','harmony','key','tempo','volume'],conduct:['conSessions','conName','conRename','conDelete','conJournalPrev','conJournalNext','conStart','conStop','conMessage','conSend','conListen','conReview','conJSON','conWAV','conMidiAll','conBlind'],library:['demoSelect','coverSelect','demoSound','demoPlay','demoMidiAll','demoWav','songUploadJump','songPerform'],import:['songUpload','songMethod','songStart','songDuration','songAnalyze','songCancel','songPreview','songAdvanced'],explore:['addr','prefix','radar'],council:['ccStart','ccLearned','ccImport'],garden:['evStart','evGrow','evImport'],learn:['rlCapture','rlFit','rlExport']};const problems=[],counts={};for(const [workspace,ids] of Object.entries(required)){window.atlas.studio.show(workspace);const seen=new Set(),pages=window.atlas.studio.state().count;counts[workspace]=pages;for(let i=0;i<pages;i++){const page=document.getElementById('studioPage');page.value=String(i);page.dispatchEvent(new Event('change'));const bottom=document.getElementById('studioPager').getBoundingClientRect().top;for(const el of document.querySelectorAll('main .panel button,main .panel input,main .panel select,main .panel textarea,main .panel svg,main .panel [tabindex="0"]')){const r=el.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(el).visibility==='hidden')continue;if(el.id)seen.add(el.id);if(r.bottom>bottom+1||r.left< -1||r.right>innerWidth+1)problems.push(workspace+':'+i+':'+(el.id||el.textContent.slice(0,12))+':'+Math.round(r.bottom)+'>'+Math.round(bottom))}if(document.scrollingElement.scrollHeight>innerHeight+2||document.scrollingElement.scrollWidth>innerWidth+2)problems.push(workspace+':document overflow')}for(const id of ids)if(!seen.has(id))problems.push(workspace+':unreachable '+id)}window.atlas.studio.show('perform');return{counts,problems}})()`);
  assert.deepEqual(result.problems,[],width+'x'+height+' studio layout');studioViewportChecks.push({width,height,pages:result.counts});
 }
+
+const dockChecks=[];
+for(const [width,height] of [[997,448],[390,844],[360,640],[844,390],[1440,900]]){
+ await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await sleep(80);
+ const data=await js(`(()=>{const problems=[],workspaces=['library','import','shape','conduct','explore','council','garden','learn'];window.atlas.studio.show('library');const toggle=document.getElementById('studioDockToggle');if(toggle.getAttribute('aria-pressed')!=='true')toggle.click();for(const w of workspaces){window.atlas.studio.show(w);const pad=document.getElementById('studioPad'),dock=document.getElementById('studioDock'),r=pad.getBoundingClientRect(),p=dock.getBoundingClientRect();if(!window.atlas.studio.state().padOpen||pad.closest('aside')!==dock||r.width<40||r.height<40||r.bottom>innerHeight||r.right>innerWidth)problems.push(w+':pad hidden or clipped');const pages=window.atlas.studio.state().count;for(let i=0;i<pages;i++){const page=document.getElementById('studioPage');page.value=String(i);page.dispatchEvent(new Event('change'));const bottom=Math.min(document.getElementById('studioPager').getBoundingClientRect().top,innerWidth<700?p.top:Infinity);const right=innerWidth>=700?p.left:innerWidth;for(const e of document.querySelectorAll('main .panel button,main .panel input,main .panel select,main .panel textarea,main .panel svg')){const q=e.getBoundingClientRect();if(!q.width||!q.height||getComputedStyle(e).visibility==='hidden')continue;if(q.bottom>bottom+2||q.right>right+2||q.left< -1)problems.push(w+':'+i+':'+(e.id||e.textContent.slice(0,12))+' clipped')}if(document.scrollingElement.scrollHeight>innerHeight+2||document.scrollingElement.scrollWidth>innerWidth+2)problems.push(w+':document overflow')}}toggle.click();window.atlas.studio.show('perform');if(document.getElementById('studioPad').closest('aside'))problems.push('Perform pad not restored');return {problems,workspaces:workspaces.length}})()`);
+ assert.deepEqual(data.problems,[],width+'x'+height+' shared dock layout');dockChecks.push({width,height,workspaces:data.workspaces});
+}
+console.log(JSON.stringify({sharedDockLayout:'passed',viewports:dockChecks}));
+
 await cdp('Emulation.clearDeviceMetricsOverride');await sleep(100);
 await js("window.atlas.studio.show('perform');document.getElementById('studioNew').click();document.getElementById('studioPlay').click()");
 await until(()=>js("playing===true"));
@@ -49,6 +58,13 @@ const before=await js("window.atlas.demos.state()");
 await js("document.getElementById('studioPad').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));document.getElementById('studioCalm').click()");
 await until(()=>js("window.atlas.demos.state().config.mix===.7&&window.atlas.demos.state().scheduled>0"));
 const after=await js("window.atlas.demos.state()");assert.ok(after.playing&&after.config.h===.45&&after.config.bpm<before.config.bpm);
+await js("window.atlas.studio.show('learn');document.getElementById('studioDockToggle').click()");
+assert.equal(await js("window.atlas.studio.state().padOpen"),true);
+const rect=await js("(()=>{const r=document.getElementById('studioPad').getBoundingClientRect();return{x:r.left+r.width*.25,y:r.top+r.height*.25}})()");
+await cdp('Input.dispatchMouseEvent',{type:'mousePressed',x:rect.x,y:rect.y,button:'left',clickCount:1});
+await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',x:rect.x,y:rect.y,button:'left',clickCount:1});
+await until(()=>js("window.atlas.demos.state().playing&&Math.abs(window.atlas.demos.state().config.mix-.25)<.03&&Math.abs(window.atlas.demos.state().config.h-.75)<.03"));
+await js("document.getElementById('studioDockToggle').click()");
 await js("window.atlas.studio.show('shape','tempo');document.getElementById('tempo').value='120';document.getElementById('tempo').dispatchEvent(new Event('input'))");
 await until(()=>js("window.atlas.demos.state().config.bpm===120"));
 await js("document.getElementById('studioStop').click()");assert.equal(await js("window.atlas.demos.state().playing"),false);
@@ -251,13 +267,51 @@ const n=16000,w=Buffer.alloc(44+n*2);w.write('RIFF');w.writeUInt32LE(w.length-8,
 await js("window.atlas.studio.show('library','songUpload')");
 const root=await cdp('DOM.getDocument'),field=await cdp('DOM.querySelector',{nodeId:root.root.nodeId,selector:'#songUpload'});await cdp('DOM.setFileInputFiles',{nodeId:field.nodeId,files:[path]});
 await js("document.getElementById('songAnalyze').click()");
-await until(()=>js("window.atlas.song.uploaded()?.notes===2"));
-assert.equal(await js("window.atlas.demos.selected()"),35);assert.equal(await js("window.atlas.studio.state().workspace"),'perform');
-await js("document.getElementById('studioPlay').click()");await until(()=>js("window.atlas.demos.state().playing&&window.atlas.demos.state().scheduled>0"));await js("document.getElementById('studioStop').click()");
+await until(()=>js("window.atlas.song.importState().ready&&window.atlas.song.importState().notes===2"));
+assert.equal(await js("window.atlas.studio.state().workspace"),'import');
+await js("document.getElementById('songPreview').click()");await until(()=>js("window.atlas.demos.state().playing&&window.atlas.demos.state().scheduled>0"));
+assert.equal(await js("window.atlas.demos.selected()"),35);assert.equal(await js("window.atlas.studio.state().workspace"),'perform');await js("document.getElementById('studioStop').click()");
 await js("window.atlas.studio.show('library','demoMidiAll');document.getElementById('demoMidiAll').click()");
 await until(async()=> (await readdir(dir)).includes('akashic-demo-35-all.mid'));assert.ok((await readFile(join(dir,'akashic-demo-35-all.mid'))).readUInt16BE(10)>=3);
 assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
 console.log(JSON.stringify({uploadCoverBrowser:'passed',localAudio:true,notes:2,livePlayback:true,midi:true,externalRequests:0}));
+
+await js("window.atlas.studio.show('import','songUpload')");
+const bad=join(dir,'invalid-audio.wav');await writeFile(bad,'not an audio file');
+await cdp('DOM.setFileInputFiles',{nodeId:field.nodeId,files:[bad]});
+await js("document.getElementById('songAnalyze').click()");await until(()=>js("!window.atlas.song.importState().busy&&window.atlas.song.importState().status.startsWith('Import failed:')"));
+assert.equal(await js("window.atlas.song.importState().ready"),false);
+assert.equal(await js("window.atlas.song.uploaded().notes"),2);
+const stereo=Buffer.alloc(44+n*4);stereo.write('RIFF');stereo.writeUInt32LE(stereo.length-8,4);stereo.write('WAVEfmt ',8);stereo.writeUInt32LE(16,16);stereo.writeUInt16LE(1,20);stereo.writeUInt16LE(2,22);stereo.writeUInt32LE(8000,24);stereo.writeUInt32LE(32000,28);stereo.writeUInt16LE(4,32);stereo.writeUInt16LE(16,34);stereo.write('data',36);stereo.writeUInt32LE(n*4,40);for(let i=0;i<n;i++){const x=Math.round(32767*(.24*Math.sin(2*Math.PI*(i<8000?440:523.251)*i/8000)+.07*Math.sin(2*Math.PI*110*i/8000)+.05*Math.sin(2*Math.PI*220*i/8000)));stereo.writeInt16LE(x,44+i*4);stereo.writeInt16LE(-x,46+i*4)}
+const mixed=join(dir,'mixed-stereo.wav');await writeFile(mixed,stereo);await cdp('DOM.setFileInputFiles',{nodeId:field.nodeId,files:[mixed]});
+await js("document.getElementById('songMethod').value='mixed';document.getElementById('songStart').value='20';document.getElementById('songAnalyze').click()");
+await until(()=>js("!window.atlas.song.importState().busy&&window.atlas.song.importState().status.includes('earlier start')"));
+await js("document.getElementById('songStart').value='0';document.getElementById('songAnalyze').click();document.getElementById('songCancel').click()");
+await until(()=>js("!window.atlas.song.importState().busy&&window.atlas.song.importState().status.startsWith('Cancelled')"));
+await js("document.getElementById('songAnalyze').click()");await until(()=>js("window.atlas.song.importState().ready"));
+const im=await js("window.atlas.song.importState()");assert.equal(im.method,'mixed');assert.equal(im.notes,2);assert.equal(im.channel,0);assert.ok(im.coverage>.8);
+await js("document.getElementById('songPreview').click()");await until(()=>js("window.atlas.demos.state().playing&&window.atlas.demos.state().scheduled>0"));await js("document.getElementById('studioStop').click()");
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
+console.log(JSON.stringify({productionImport:'passed',mixedStereo:true,invalidFile:true,invalidRange:true,cancelRetry:true,estimatedNotes:im.notes,coverage:im.coverage,externalRequests:0}));
+
+const screen=join(dir,'phone-screen-capture.mp4'),silentScreen=join(dir,'silent-screen-capture.mp4'),webm=join(dir,'phone-screen-capture.webm');
+const ff=(args)=>{const r=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y',...args],{encoding:'utf8',timeout:30000});assert.equal(r.status,0,r.stderr||String(r.error||'FFmpeg fixture creation failed'))};
+ff(['-f','lavfi','-i','color=c=black:s=160x96:r=12:d=2','-i',mixed,'-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','-shortest',screen]);
+ff(['-f','lavfi','-i','color=c=black:s=160x96:r=12:d=2','-c:v','libx264','-pix_fmt','yuv420p','-an',silentScreen]);
+ff(['-f','lavfi','-i','color=c=black:s=160x96:r=12:d=2','-i',path,'-c:v','libvpx-vp9','-c:a','libopus','-shortest',webm]);
+await js("window.atlas.studio.show('import','songUpload')");
+await cdp('DOM.setFileInputFiles',{nodeId:field.nodeId,files:[silentScreen]});await js("document.getElementById('songAnalyze').click()");
+await until(()=>js("!window.atlas.song.importState().busy&&window.atlas.song.importState().status.includes('no audio track')"));
+await cdp('DOM.setFileInputFiles',{nodeId:field.nodeId,files:[screen]});await js("document.getElementById('songMethod').value='mixed';document.getElementById('songAnalyze').click()");
+await until(()=>js("!window.atlas.song.importState().busy"));
+const mp4=await js("window.atlas.song.importState()");assert.ok(mp4.ready&&mp4.notes>=2&&mp4.coverage>.65,JSON.stringify(mp4));
+await js("document.getElementById('songPreview').click()");await until(()=>js("window.atlas.demos.state().playing&&window.atlas.demos.state().scheduled>0"));await js("document.getElementById('studioStop').click()");
+await js("window.atlas.studio.show('import','songUpload')");await cdp('DOM.setFileInputFiles',{nodeId:field.nodeId,files:[webm]});await js("document.getElementById('songMethod').value='isolated';document.getElementById('songAnalyze').click()");
+await until(()=>js("!window.atlas.song.importState().busy"));const wm=await js("window.atlas.song.importState()");assert.ok(wm.ready&&wm.notes>=2&&wm.coverage>.65,JSON.stringify(wm));
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
+console.log(JSON.stringify({phoneVideoImport:'passed',mp4AAC:mp4.notes,webmOpus:wm.notes,silentVideoRejected:true,localPlayback:true,externalRequests:0}));
+
+
 }
 
 

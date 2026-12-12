@@ -229,3 +229,27 @@ const signal=Float32Array.from({length:16000},(_,i)=>.32*Math.sin(2*Math.PI*(i<8
 const notes=await so.songTranscribe(signal);assert.deepEqual(Array.from(notes,n=>n.midi),[69,72]);const upload=so.songImported('Fixture',notes),p=so.songUploadPlan(upload),parts=so.midiDemo(upload);assert.equal(p.events.length,2);assert.ok(parts.some(p=>p.name==='Lead')&&parts.some(p=>p.name==='Accompaniment'));assert.equal(Buffer.from(so.midiEncode(parts,120)).readUInt16BE(10),parts.length+1);
 console.log(JSON.stringify({songEngine:'passed',catalog:34,melodiesPreserved:true,transpose:true,backingBalance:true,uploadNotes:notes.length}));
 }
+
+
+{
+const m=vm.runInNewContext(script.slice(0,end)+'\n({songAnalyzeMelody,songChooseChannel,songSpectrumPitch})',{crypto:webcrypto,setTimeout});
+const mix=Float32Array.from({length:16000},(_,i)=>.24*Math.sin(2*Math.PI*(i<8000?440:523.251)*i/8000)+.07*Math.sin(2*Math.PI*110*i/8000)+.05*Math.sin(2*Math.PI*220*i/8000));
+const picked=m.songChooseChannel([mix,Float32Array.from(mix,x=>-x)],8000,0,2);assert.equal(picked.channel,0);assert.ok(picked.rms>.1);
+const result=await m.songAnalyzeMelody(picked.samples,'mixed');assert.deepEqual(Array.from(result.notes,n=>n.midi),[69,72]);assert.ok(result.coverage>.8&&result.confidence>0&&result.confidence<1);
+const silent=await m.songAnalyzeMelody(new Float32Array(16000),'auto');assert.equal(silent.notes.length,0);assert.equal(silent.coverage,0);
+await assert.rejects(()=>m.songAnalyzeMelody(mix,'mixed',()=>{},()=>true),/cancelled/);
+console.log(JSON.stringify({mixedAudio:'passed',stereoCancellation:true,notes:result.notes.map(n=>n.midi),coverage:result.coverage,silenceRejected:true,cancellation:true}));
+}
+
+
+{
+const {songMp4Audio}=vm.runInNewContext(script.slice(0,end)+'\n({songMp4Audio})',{crypto:webcrypto});
+const box=(type,...parts)=>{const payload=Buffer.concat(parts);const b=Buffer.alloc(8);b.writeUInt32BE(payload.length+8);b.write(type,4);return Buffer.concat([b,payload])};
+const track=type=>{const h=Buffer.alloc(12);h.write(type,8);return box('trak',box('mdia',box('hdlr',h)))};
+const file=Buffer.concat([box('ftyp',Buffer.from('isom0000')),box('moov',track('vide'),track('soun')),box('mdat',Buffer.alloc(24))]);
+const buf=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),r=songMp4Audio(buf);assert.equal(r.extracted,true);assert.equal(r.tracks,1);assert.equal(Buffer.from(r.buffer).length,file.length);assert.equal(Buffer.from(r.buffer).indexOf('free'),file.indexOf('trak'));assert.equal(Buffer.from(r.buffer).indexOf('soun'),file.indexOf('soun'));assert.equal(Buffer.from(r.buffer).indexOf('mdat'),file.indexOf('mdat'));
+const silent=Buffer.concat([box('ftyp',Buffer.from('isom0000')),box('moov',track('vide'))]);assert.throws(()=>songMp4Audio(silent.buffer.slice(silent.byteOffset,silent.byteOffset+silent.byteLength)),/no audio track/);
+const broken=Buffer.from(file);broken.writeUInt32BE(0xffffffff,0);assert.throws(()=>songMp4Audio(broken.buffer.slice(broken.byteOffset,broken.byteOffset+broken.byteLength)),/Invalid MP4 box size/);
+assert.equal(songMp4Audio(new Uint8Array(40).buffer),null);
+console.log(JSON.stringify({mp4Audio:'passed',nonAudioTracksRemoved:true,offsetsPreserved:true,silentVideoRejected:true,malformedBoxesRejected:true}));
+}
