@@ -117,7 +117,7 @@ function ltDraw(){
  for(let i=0;i<whites.length;i++){const m=whites[i];g.fillStyle=activeSet.has(m)?'#ef6388':'#e8e5df';g.fillRect(i*kw,0,kw-1,kh);if(mod(m)===0&&kw>=8){g.font='8px system-ui';g.fillStyle='#34445a';g.fillText('C'+(Math.floor(m/12)-1),i*kw+1,kh-3)}}
  for(let m=min;m<=max;m++)if(black(m)){const i=whites.indexOf(m-1);if(i>=0){g.fillStyle=activeSet.has(m)?'#ff7193':'#152237';g.fillRect((i+1)*kw-kw*.30,0,kw*.60,kh*.62)}}
  const top=kh+5,bottom=h-14,l=30,r=w-4,plotW=Math.max(1,r-l),plotH=Math.max(1,bottom-top);let lo=48,hi=84;
- const recent=rollNotes.filter(n=>n.start+n.duration>=Math.max(0,time-8));if(recent.length){lo=Math.max(min,Math.min(...recent.map(n=>n.midi))-3);hi=Math.min(max,Math.max(...recent.map(n=>n.midi))+3);if(hi-lo<23){lo=Math.max(min,lo-Math.ceil((23-hi+lo)/2));hi=Math.min(max,lo+23);lo=Math.max(min,hi-23)}}
+ const recent=finished?rollNotes:rollNotes.filter(n=>n.start+n.duration>=Math.max(0,time-8));if(recent.length){lo=Math.max(min,Math.min(...recent.map(n=>n.midi))-3);hi=Math.min(max,Math.max(...recent.map(n=>n.midi))+3);if(hi-lo<23){lo=Math.max(min,lo-Math.ceil((23-hi+lo)/2));hi=Math.min(max,lo+23);lo=Math.max(min,hi-23)}}
  const span=finished?Math.max(8,time):8,start=finished?0:Math.max(0,time-span),end=start+span,px=t=>l+(t-start)/span*plotW,dy=plotH/(hi-lo+1),py=m=>top+(hi-m)*dy;
  g.fillStyle='#0b1727';g.fillRect(l,top,plotW,plotH);g.font='9px system-ui';g.textAlign='left';
  for(let m=lo;m<=hi;m++){if(black(m)){g.fillStyle='#142337';g.fillRect(l,py(m),plotW,dy)}if(mod(m)===0){g.fillStyle='#b7c7d6';g.fillText(ltNoteLabel(m),3,py(m)+Math.max(8,dy*.8));g.strokeStyle='#3a4d63';g.beginPath();g.moveTo(l,py(m)+dy);g.lineTo(r,py(m)+dy);g.stroke()}}
