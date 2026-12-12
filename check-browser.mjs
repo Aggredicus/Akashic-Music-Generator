@@ -294,6 +294,24 @@ await js("document.getElementById('songPreview').click()");await until(()=>js("w
 assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
 console.log(JSON.stringify({productionImport:'passed',mixedStereo:true,invalidFile:true,invalidRange:true,cancelRetry:true,estimatedNotes:im.notes,coverage:im.coverage,externalRequests:0}));
 
+const screen=join(dir,'phone-screen-capture.mp4'),silentScreen=join(dir,'silent-screen-capture.mp4'),webm=join(dir,'phone-screen-capture.webm');
+const ff=(args)=>{const r=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y',...args],{encoding:'utf8',timeout:30000});assert.equal(r.status,0,r.stderr||String(r.error||'FFmpeg fixture creation failed'))};
+ff(['-f','lavfi','-i','color=c=black:s=160x96:r=12:d=2','-i',mixed,'-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','-shortest',screen]);
+ff(['-f','lavfi','-i','color=c=black:s=160x96:r=12:d=2','-c:v','libx264','-pix_fmt','yuv420p','-an',silentScreen]);
+ff(['-f','lavfi','-i','color=c=black:s=160x96:r=12:d=2','-i',path,'-c:v','libvpx-vp9','-c:a','libopus','-shortest',webm]);
+await js("window.atlas.studio.show('import','songUpload')");
+await cdp('DOM.setFileInputFiles',{nodeId:field.nodeId,files:[silentScreen]});await js("document.getElementById('songAnalyze').click()");
+await until(()=>js("!window.atlas.song.importState().busy&&window.atlas.song.importState().status.includes('no audio track')"));
+await cdp('DOM.setFileInputFiles',{nodeId:field.nodeId,files:[screen]});await js("document.getElementById('songMethod').value='mixed';document.getElementById('songAnalyze').click()");
+await until(()=>js("!window.atlas.song.importState().busy"));
+const mp4=await js("window.atlas.song.importState()");assert.ok(mp4.ready&&mp4.notes>=2&&mp4.coverage>.65,JSON.stringify(mp4));
+await js("document.getElementById('songPreview').click()");await until(()=>js("window.atlas.demos.state().playing&&window.atlas.demos.state().scheduled>0"));await js("document.getElementById('studioStop').click()");
+await js("window.atlas.studio.show('import','songUpload')");await cdp('DOM.setFileInputFiles',{nodeId:field.nodeId,files:[webm]});await js("document.getElementById('songMethod').value='isolated';document.getElementById('songAnalyze').click()");
+await until(()=>js("!window.atlas.song.importState().busy"));const wm=await js("window.atlas.song.importState()");assert.ok(wm.ready&&wm.notes>=2&&wm.coverage>.65,JSON.stringify(wm));
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
+console.log(JSON.stringify({phoneVideoImport:'passed',mp4AAC:mp4.notes,webmOpus:wm.notes,silentVideoRejected:true,localPlayback:true,externalRequests:0}));
+
+
 }
 
 
