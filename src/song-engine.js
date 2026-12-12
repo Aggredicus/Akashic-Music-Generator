@@ -60,3 +60,29 @@ async function songTranscribe(x,minimum=.10,onProgress=()=>{}){
  for(let i=0;i<frames.length;i++){const f=frames[i];if(!f){flush();continue}if(!run||run.midi!==f.midi){flush();run={midi:f.midi,start:i,n:0,energy:0,conf:0}}run.n++;run.energy+=f.rms;run.conf+=f.confidence}flush();onProgress(1);return notes;
 }
 
+
+
+/* Mixed-track melody estimate: harmonic salience, not stem separation. A
+   confidence gate rejects silence/noise rather than inventing a melody. */
+function songSpectrumPitch(x){
+ const N=1024;if(x.length!==N)return null;let energy=0,mean=0;for(const v of x){energy+=v*v;mean+=v}mean/=N;const rms=Math.sqrt(Math.max(0,energy/N-mean*mean));if(rms<.003)return null;
+ const re=new Float64Array(N),im=new Float64Array(N);for(let i=0,j=0;i<N;i++){re[j]=(x[i]-mean)*(.5-.5*Math.cos(2*Math.PI*i/(N-1)));let b=N>>1;for(;b&&(j&b);b>>=1)j^=b;j^=b}
+ for(let len=2;len<=N;len*=2){const half=len/2,theta=-2*Math.PI/len;for(let i=0;i<N;i+=len)for(let j=0;j<half;j++){const a=i+j,b=a+half,c=Math.cos(theta*j),s=Math.sin(theta*j),r=re[b]*c-im[b]*s,m=re[b]*s+im[b]*c;re[b]=re[a]-r;im[b]=im[a]-m;re[a]+=r;im[a]+=m}}
+ const mag=Float64Array.from(re.subarray(0,N/2),(v,i)=>Math.hypot(v,im[i]));let total=0,peak=0;for(let i=8;i<mag.length;i++){total+=mag[i]**2;peak=Math.max(peak,mag[i])}if(!total||peak<.1)return null;
+ const candidates=[];for(let midi=45;midi<=88;midi++){const f=midiHz(midi),bin=f*N/SONG_RATE;let score=0,power=0;for(let h=1;h<=5&&bin*h<mag.length-2;h++){const k=Math.round(bin*h),a=Math.max(mag[k-1],mag[k],mag[k+1]);score+=a/Math.sqrt(h);power+=a*a}const fundamental=mag[Math.round(bin)];if(fundamental<peak*.07)continue;score*=.6+.4*Math.min(1,fundamental/peak);candidates.push({midi,score,power})}
+ candidates.sort((a,b)=>b.score-a.score);const best=candidates[0];if(!best||best.power/total<.095)return null;const other=candidates.find(c=>Math.abs(c.midi-best.midi)>1);const clarity=clamp(best.power/total)*.65+.35*clamp(1-(other?.score||0)/best.score);if(clarity<.14)return null;return {midi:best.midi,frequency:midiHz(best.midi),confidence:clarity,rms}
+}
+function songChooseChannel(channels,rate,start,duration){
+ const mix=songResample(channels,rate,start,duration),rms=x=>Math.sqrt(x.reduce((s,v)=>s+v*v,0)/Math.max(1,x.length));let best=mix,bestRms=rms(mix),index=-1;
+ // Use a single stronger channel only when downmix is severely cancelled.
+ if(channels.length>1){for(let i=0;i<channels.length;i++){const x=songResample([channels[i]],rate,start,duration),level=rms(x);if(level>bestRms*2.5&&level>.003){best=x;bestRms=level;index=i}}}return {samples:best,channel:index,rms:bestRms}
+}
+async function songAnalyzeMelody(x,method='auto',onProgress=()=>{},cancelled=()=>false){
+ const stop=()=>{if(cancelled())throw Error('Analysis cancelled')};stop();
+ let notes=[],used=method==='mixed'?'mixed':'isolated';
+ if(used==='isolated'){notes=await songTranscribe(x,.10,p=>{stop();onProgress(p*(method==='auto'?.45:1),'Estimating isolated melody')});stop();const coverage=notes.reduce((a,n)=>a+n.duration,0)/(x.length/SONG_RATE);if(method==='auto'&&coverage<.23)used='mixed'}
+ if(used==='mixed'){const frames=[],hop=320,N=1024;for(let i=0;i+N<=x.length;i+=hop){frames.push(songSpectrumPitch(x.subarray(i,i+N)));if(frames.length%64===0){stop();onProgress((method==='auto'?.45:0)+(method==='auto'?.55:1)*i/x.length,'Estimating dominant melody from mix');await new Promise(r=>setTimeout(r,0))}}
+ // 3-frame median with no interpolation across silence.
+ const filtered=frames.map((f,i)=>{if(!f)return null;const a=frames[i-1],b=frames[i+1];return a&&b&&a.midi===b.midi&&a.midi!==f.midi?{...f,midi:a.midi}:f});notes=[];let run=null;const flush=()=>{if(run&&run.n>=3)notes.push({midi:run.midi,start:run.start*hop/SONG_RATE,duration:run.n*hop/SONG_RATE,velocity:Math.round(clamp(35+140*Math.sqrt(run.rms/run.n),1,127)),confidence:run.conf/run.n});run=null};for(let i=0;i<filtered.length;i++){const f=filtered[i];if(!f){flush();continue}if(!run||run.midi!==f.midi){flush();run={midi:f.midi,start:i,n:0,rms:0,conf:0}}run.n++;run.rms+=f.rms;run.conf+=f.confidence}flush()}
+ stop();onProgress(1,'Analysis complete');return {notes,method:used,coverage:notes.reduce((a,n)=>a+n.duration,0)/(x.length/SONG_RATE),confidence:notes.length?notes.reduce((a,n)=>a+n.confidence*n.duration,0)/notes.reduce((a,n)=>a+n.duration,0):0}
+}
