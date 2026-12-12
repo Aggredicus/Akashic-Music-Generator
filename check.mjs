@@ -253,3 +253,19 @@ const broken=Buffer.from(file);broken.writeUInt32BE(0xffffffff,0);assert.throws(
 assert.equal(songMp4Audio(new Uint8Array(40).buffer),null);
 console.log(JSON.stringify({mp4Audio:'passed',nonAudioTracksRemoved:true,offsetsPreserved:true,silentVideoRejected:true,malformedBoxesRejected:true}));
 }
+
+
+{
+const p=vm.runInNewContext(script.slice(0,end)+'\n({performanceVector,padHarmony,padBacking,padTensionPitch,conConfig,conNew,conCue,conNote,conValidate,conSchedule,conState,fixedSeed,midiConductor,midiEncode,DEMOS,songEvents,songBase,songPatch,songDrumAmp})',{crypto:webcrypto});
+const cfg={text:'wisdom calm',a:'Luminous',b:'Folk',mix:.4,h:.82,key:2,bpm:96,volume:.75,auto:false};
+const x=p.performanceVector({...cfg,fx:{words:[['wisdom',2],['calm',0]]}}),y=p.performanceVector({...cfg,fx:{words:[['wisdom',0],['calm',2]]}});
+assert.ok(x.weights.Luminous>y.weights.Luminous&&y.weights.Contemplative>x.weights.Contemplative);
+const u={...cfg,text:'quux',fx:{words:[['quux',0]]}},v={...u,fx:{words:[['quux',2]]}};assert.notEqual(p.performanceVector(u).bright,p.performanceVector(v).bright);
+assert.equal(p.padHarmony({...cfg,fx:{tension:.9,backing:.7}}),.09999999999999998);assert.equal(p.padBacking({...cfg,fx:{tension:.9,backing:.7}}),.7);
+assert.throws(()=>p.conConfig({...cfg,fx:{backing:2}}),/Invalid modulation/);assert.throws(()=>p.conConfig({...cfg,fx:{words:[['calm',3]]}}),/Invalid word/);
+const seed=p.fixedSeed(Array.from({length:16},(_,i)=>i%12),17),score=p.conNew(seed,cfg);p.conNote(score,.04);p.conCue(score,{...cfg,fx:{backing:0,tension:.8,bright:.9,drum:0,words:[['calm',2]]}},.1);p.conNote(score,.3525);assert.deepEqual(JSON.parse(JSON.stringify(p.conValidate(score))),JSON.parse(JSON.stringify(score)));assert.ok(p.midiEncode(p.midiConductor(score),96).length>20);
+const demo=p.DEMOS[29],base=p.songBase(demo),events=p.songEvents(demo),lead=events.find(e=>e.part==='Lead'),back=events.find(e=>e.part==='Accompaniment');
+assert.equal(p.songPatch(demo,lead,{...base,fx:{backing:0,tension:1}}).m,lead.m);assert.equal(p.songPatch(demo,back,{...base,fx:{backing:0}}).amp,0);const t=p.songPatch(demo,back,{...base,fx:{tension:1}});assert.ok([1,11].includes(((Math.round(t.m-back.anchor)%12)+12)%12));assert.equal(p.songPatch(demo,lead,{...base,fx:{pulse:0}}).gate,.45);
+assert.equal(p.songDrumAmp(demo,{amp:.05}, {...base,fx:{drum:0}}),0);
+console.log(JSON.stringify({assignablePad:'passed',weightedWords:true,unknownVariation:true,independentBackingTension:true,scoreRoundtrip:true,leadPreserved:true,percussionMute:true}));
+}
