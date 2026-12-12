@@ -269,3 +269,16 @@ assert.equal(p.songPatch(demo,lead,{...base,fx:{backing:0,tension:1}}).m,lead.m)
 assert.equal(p.songDrumAmp(demo,{amp:.05}, {...base,fx:{drum:0}}),0);
 console.log(JSON.stringify({assignablePad:'passed',weightedWords:true,unknownVariation:true,independentBackingTension:true,scoreRoundtrip:true,leadPreserved:true,percussionMute:true}));
 }
+
+
+{
+const p=vm.runInNewContext(script.slice(0,end)+'\n({songAnalyzePolyphonic,songFromTranscription,songValidateTranscription,songEvents,midiDemo,midiEncode})',{crypto:webcrypto,setTimeout});
+const mix=Float32Array.from({length:16000},(_,i)=>.22*Math.sin(2*Math.PI*110*i/8000)+.18*Math.sin(2*Math.PI*261.626*i/8000)+.16*Math.sin(2*Math.PI*(i<8000?440:523.251)*i/8000)+.035*Math.sin(2*Math.PI*220*i/8000));
+const r=await p.songAnalyzePolyphonic(mix);const pitches=Array.from(new Set(r.notes.map(n=>n.midi))).sort((a,b)=>a-b);assert.deepEqual(pitches,[45,60,69,72]);assert.equal(r.maxSimultaneous,3);assert.ok(r.polyphony>.8);
+const d=p.songFromTranscription({version:'akashic-transcription-1',title:'Fixture',duration:2,method:'polyphonic',tracks:r.tracks});
+const events=p.songEvents(d);assert.equal(events.length,r.notes.length);assert.equal(p.midiDemo(d).length,3);assert.equal(p.midiDemo(d).flatMap(t=>t.notes).length,r.notes.length);assert.ok(p.midiEncode(p.midiDemo(d),120).length>100);
+assert.throws(()=>p.songValidateTranscription({version:'akashic-transcription-1',title:'bad',duration:1,tracks:[{name:'bad',program:0,notes:[{midi:200,start:0,duration:.5,velocity:80}]}]}),/Invalid MIDI note/);
+assert.equal((await p.songAnalyzePolyphonic(new Float32Array(8000))).notes.length,0);
+await assert.rejects(()=>p.songAnalyzePolyphonic(mix,()=>{},()=>true),/cancelled/);
+console.log(JSON.stringify({polyphonic:'passed',pitches,simultaneous:r.maxSimultaneous,detectedOnly:true,tracks:3,bundleValidation:true}));
+}
