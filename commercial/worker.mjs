@@ -129,17 +129,18 @@ async function handle(req,e){
       return redirect("/",{"Set-Cookie":sessionCookie("",0)});
     }
   }
-  if(method==="GET" && path==="/studio"){
+  const assets={"/studio":"index.html","/index.html":"index.html","/reference-lab.html":"reference-lab.html","/reference-lab.mjs":"reference-lab.mjs","/src/studio-deck.js":"src/studio-deck.js"};
+  if(method==="GET" && Object.hasOwn(assets,path)){
     const s=await session(req,e);if(!s)return redirect("/activate",{"Set-Cookie":sessionCookie("",0)});
     const p=await verify(e,await unseal(e.LICENSE_SECRET,s.license_cipher));
     if(!p||p.id!==s.purchase_id){
       await e.DB.prepare("DELETE FROM sessions WHERE purchase_id=?").bind(s.purchase_id).run();
       return page("Access revoked","<section><h2>Purchase no longer valid</h2><p>Contact the seller through Gumroad if this is unexpected.</p></section>",403,{"Set-Cookie":sessionCookie("",0)});
     }
-    const object=await e.STUDIO.get("index.html");
+    const object=await e.STUDIO.get(assets[path]);
     if(!object)return page("Studio unavailable","<p>The hosted build has not been uploaded.</p>",503);
     // Keep the original single-file app and its hash-based meta CSP intact.
-    return new Response(object.body,{headers:{...baseHeaders,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"frame-ancestors 'none'; base-uri 'none'"}});
+    return new Response(object.body,{headers:{...baseHeaders,"Content-Type":assets[path].endsWith(".html")?"text/html; charset=utf-8":"text/javascript; charset=utf-8","Content-Security-Policy":"frame-ancestors 'none'; base-uri 'none'"}});
   }
   return page("Not found","<p>Page not found.</p>",404);
 }

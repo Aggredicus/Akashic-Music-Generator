@@ -16,7 +16,11 @@ Run from this directory, after installing and authenticating Wrangler:
 - npx wrangler d1 execute akashic-licenses --remote --file=schema.sql
 - npx wrangler secret put RESEND_API_KEY
 - Generate a random 32-byte or longer secret (e.g. openssl rand -base64 48); set using npx wrangler secret put LICENSE_SECRET. Rotation invalidates previously encrypted licenses; plan recovery via new sign-ins.
-- Keep the R2 bucket private (no public dev URL or public custom domain). From this directory upload the built app: npx wrangler r2 object put akashic-hosted-private/index.html --file=../index.html --remote
+- Keep the R2 bucket private (no public dev URL or public custom domain). From this directory upload the built app and the Reference Lab assets (all must come from the same reviewed release):
+  - npx wrangler r2 object put akashic-hosted-private/index.html --file=../index.html --remote
+  - npx wrangler r2 object put akashic-hosted-private/reference-lab.html --file=../reference-lab.html --remote
+  - npx wrangler r2 object put akashic-hosted-private/reference-lab.mjs --file=../reference-lab.mjs --remote
+  - npx wrangler r2 object put akashic-hosted-private/src/studio-deck.js --file=../src/studio-deck.js --remote
 - npx wrangler deploy; set up the intended hostname, HTTPS, request limiting at the edge and a finalized privacy page. Do not set LAUNCH_ENABLED=true until tested on a staging product/hostname. Publish only after end-to-end verification.
 
 The single-file studio is served through /studio after server-side validation. A buyer's email must match Gumroad's purchase record and receive the random one-time code. Code consumption is atomic; two most recent sessions per purchase survive. Cookie tokens are random, stored hashed, and expire after 30 days. License keys are encrypted at rest with AES-GCM and checked on every launch, with refund/dispute rejection and no Gumroad usage-counter increments. A network failure fails closed without revoking a legitimate purchase. Email sign-in is the account identity; there is no password, separate account registration or hardware fingerprint. Users replace an old session by signing in again. D1 request limits and hourly expiry cleanup are included; edge abuse protection is still required. No music or microphone recordings are uploaded by this service.

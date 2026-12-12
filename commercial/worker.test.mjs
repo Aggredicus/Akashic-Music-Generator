@@ -20,7 +20,7 @@ test("unconfigured service fails closed and does not advertise purchase",async()
   const home=await worker.fetch(new Request("https://example.test/"),{});
   assert.equal(home.status,200);
   assert.match(await home.text(),/not yet available/);
-  for(const route of ["/studio","/activate","/confirm"]){
+  for(const route of ["/studio","/index.html","/reference-lab.html","/reference-lab.mjs","/src/studio-deck.js","/activate","/confirm"]){
     const r=await worker.fetch(new Request("https://example.test"+route),{});
     assert.equal(r.status,503);
     assert.equal(r.headers.get("Cache-Control"),"no-store");
