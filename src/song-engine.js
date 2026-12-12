@@ -86,3 +86,24 @@ async function songAnalyzeMelody(x,method='auto',onProgress=()=>{},cancelled=()=
  const filtered=frames.map((f,i)=>{if(!f)return null;const a=frames[i-1],b=frames[i+1];return a&&b&&a.midi===b.midi&&a.midi!==f.midi?{...f,midi:a.midi}:f});notes=[];let run=null;const flush=()=>{if(run&&run.n>=3)notes.push({midi:run.midi,start:run.start*hop/SONG_RATE,duration:run.n*hop/SONG_RATE,velocity:Math.round(clamp(35+140*Math.sqrt(run.rms/run.n),1,127)),confidence:run.conf/run.n});run=null};for(let i=0;i<filtered.length;i++){const f=filtered[i];if(!f){flush();continue}if(!run||run.midi!==f.midi){flush();run={midi:f.midi,start:i,n:0,rms:0,conf:0}}run.n++;run.rms+=f.rms;run.conf+=f.confidence}flush()}
  stop();onProgress(1,'Analysis complete');return {notes,method:used,coverage:notes.reduce((a,n)=>a+n.duration,0)/(x.length/SONG_RATE),confidence:notes.length?notes.reduce((a,n)=>a+n.confidence*n.duration,0)/notes.reduce((a,n)=>a+n.duration,0):0}
 }
+
+
+/* Phone screen recordings: preserve MP4 byte offsets by replacing non-audio
+   track boxes with same-sized free boxes. No video frames are decoded.
+   Supports ordinary ISO BMFF recordings with a moov audio track; fragmented
+   files are passed to the browser's own decoder. */
+function songMp4Audio(buffer){
+ const v=new DataView(buffer),length=v.byteLength;if(length<16)return null;
+ const four=i=>String.fromCharCode(v.getUint8(i),v.getUint8(i+1),v.getUint8(i+2),v.getUint8(i+3));
+ if(four(4)!=='ftyp'&&four(4)!=='moov'&&four(4)!=='wide'&&four(4)!=='free')return null;
+ function boxes(start,end){const out=[];let p=start;while(p<end){if(end-p<8)throw Error('Incomplete MP4 box');let size=v.getUint32(p),header=8;const type=four(p+4);if(size===1){if(end-p<16)throw Error('Incomplete MP4 extended box');const hi=v.getUint32(p+8),lo=v.getUint32(p+12);size=hi*4294967296+lo;header=16}else if(size===0)size=end-p;if(!Number.isSafeInteger(size)||size<header||size>end-p)throw Error('Invalid MP4 box size');out.push({type,start:p,body:p+header,end:p+size});p+=size;if(out.length>100000)throw Error('Too many MP4 boxes')}return out}
+ const top=boxes(0,length),moov=top.find(b=>b.type==='moov');if(!moov)return null;
+ const tracks=boxes(moov.body,moov.end).filter(b=>b.type==='trak'),audio=[],other=[];
+ for(const tr of tracks){const mdia=boxes(tr.body,tr.end).find(b=>b.type==='mdia');const h=mdia&&boxes(mdia.body,mdia.end).find(b=>b.type==='hdlr');if(h&&h.end-h.body>=12&&four(h.body+8)==='soun')audio.push(tr);else other.push(tr)}
+ if(!audio.length)throw Error('This MP4 recording has no audio track. On your phone, enable device audio when starting screen recording.');
+ if(top.some(b=>b.type==='moof')||!other.length)return {buffer,extracted:false,tracks:audio.length};
+ // All offsets and chunk tables remain valid. The browser sees only audio
+ // tracks; mdat contents are still local and are never rendered as video.
+ for(const tr of other){v.setUint32(tr.start+4,0x66726565)}
+ return {buffer,extracted:true,tracks:audio.length}
+}
