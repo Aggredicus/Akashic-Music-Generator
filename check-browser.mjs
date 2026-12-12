@@ -57,6 +57,8 @@ console.log(JSON.stringify({liveSongBrowser:'passed',persistentScore:true,style:
 }
 
 
+// Restore the original regression fixture after exercising the song-first workspace.
+await js("songMode='atlas';loadOriginal();document.getElementById('mix').value='35';refresh()");
 await js("document.getElementById('conStart').click()");
 await until(()=>js("window.atlas.conductor.state().mode==='live' && window.atlas.conductor.state().notes>=3"));
 await js("document.getElementById('conMessage').value='bright folk; bpm=120'; document.getElementById('conSend').click(); document.getElementById('conMessage').value='calm jazz; key=F#; bpm=120; <img src=x onerror=alert(1)>'; document.getElementById('conSend').click()");
