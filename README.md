@@ -8,6 +8,10 @@ Akashic Music Generator is an experimental generative music instrument based on 
 >
 > Project status: adaptive, fixed-screen performance studio with the Harmonic Atlas, Word Conductor, musical library, Council, Evolution Garden, and local Reference Lab.
 
+## Chakra Resonance
+
+Open **◈ Chakras** from the studio toolbar, or [Chakra Resonance](chakra-resonance.html). This linked workspace starts with the original sixteen-note Akashic opening, then samples subsequent chromatic notes using seven bipolar Sanskrit-inspired musical axes. The opening uses fixed tempo and synthesis parameters (master volume remains user controlled). Manual sliders shape pitch selection, modal bias, register, articulation, accompaniment and timbre. Live analysis displays smoothed estimates from actual Web Audio FFT and waveform data for generated sound or an explicitly selected local audio file. Switch to manual or use **Use analyzed values** to steer generation with the estimated vector; automatic analysis does not autonomously optimize listener preferences. The modern rainbow palette controls the brightness and relative allocation of hues across the nine-triangle yantra and its ripple animation. This is a symbolic feature mapping, not a validated emotional/chakra classifier or physical cymatics model. No EEG, tracking or external AI is used. This workspace has its own lightweight synthesis engine and does not modify the Atlas engine, recorded score formats, or existing CSP. Audio files are decoded locally; size/duration bounds apply. The page uses a same-origin external script with a no-network CSP.
+
 ## The musical universe
 
 With twelve chromatic pitch classes and sixteen note positions, the initial search space contains exactly:
