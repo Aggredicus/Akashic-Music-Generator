@@ -31,4 +31,6 @@ jobs:
           fi
           ffmpeg -version
       - name: Verify live conductor in Chromium
-        run: node --experimental-websocket check-browser.mjs
+        run: |
+          node --experimental-websocket check-browser.mjs
+          node --experimental-websocket check-isolation-browser.mjs
