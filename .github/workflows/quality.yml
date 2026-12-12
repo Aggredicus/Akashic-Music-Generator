@@ -19,5 +19,12 @@ jobs:
         run: node check.mjs
       - name: Verify reference transcription
         run: node check-reference.mjs
+      - name: Install FFmpeg for generated audio/video test fixtures
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
       - name: Verify live conductor in Chromium
         run: node --experimental-websocket check-browser.mjs
