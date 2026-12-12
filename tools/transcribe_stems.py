@@ -12,6 +12,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import wave
 
 SCHEMA = "akashic-transcription-1"
 PROGS = {"vocals": (54, "Lead"), "bass": (33, "Bass"),
@@ -82,6 +83,10 @@ def main():
         work = Path(tmp)
         mix = work / "excerpt.wav"
         extract(source, mix, args.start, args.duration)
+        with wave.open(str(mix), 'rb') as wav:
+            actual_duration = wav.getnframes() / wav.getframerate()
+        if actual_duration < .2:
+            raise ValueError('No usable audio in the requested excerpt')
         if args.mode == "separate":
             run([sys.executable, "-m", "demucs", "-n", args.model, "-d", args.device, "-o", output / "stems", mix], 1800)
             root = output / "stems" / args.model / "excerpt"
@@ -94,7 +99,7 @@ def main():
         for name, path in sources:
             print(f"Transcribing {name} locally...", flush=True)
             _, midi, _ = predict(str(path), model)
-            notes = notes_from_midi(midi, args.duration)
+            notes = notes_from_midi(midi, actual_duration)
             if not notes:
                 empty.append(name)
                 continue
@@ -102,10 +107,10 @@ def main():
             # Keep the model's native MIDI, including bends, separately.
             midi.write(str(output / (name + ".mid")))
             tracks.append({"name":name, "program":program, "part":part, "notes":notes})
-        bundle = make_bundle(source.name, args.duration, method, tracks)
+        bundle = make_bundle(source.name, actual_duration, method, tracks)
         (output / "akashic-transcription.json").write_text(json.dumps(bundle, ensure_ascii=False, indent=2), encoding="utf-8")
         versions = {k: md.version(k) for k in ["basic-pitch"] + (["demucs"] if args.mode == "separate" else [])}
-        (output / "provenance.json").write_text(json.dumps({"models":versions,"separation_model":args.model if args.mode=="separate" else None,"start":args.start,"duration":args.duration,"empty_pitched_stems":empty,"drums":"audio only; not transcribed","bundle_pitch_bends":"not included; see native stem MIDI"},indent=2),encoding="utf-8")
+        (output / "provenance.json").write_text(json.dumps({"models":versions,"separation_model":args.model if args.mode=="separate" else None,"start":args.start,"duration":actual_duration,"empty_pitched_stems":empty,"drums":"audio only; not transcribed","bundle_pitch_bends":"not included; see native stem MIDI"},indent=2),encoding="utf-8")
     print(f"Saved {len(tracks)} pitched tracks. Load akashic-transcription.json in Akashic. Review estimates before use.")
 
 if __name__ == "__main__":
