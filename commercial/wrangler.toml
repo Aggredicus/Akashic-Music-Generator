@@ -1,0 +1,17 @@
+name = "akashic-hosted-studio"
+main = "worker.mjs"
+compatibility_date = "2026-12-12"
+[vars]
+LAUNCH_ENABLED = "false"
+GUMROAD_PRODUCT_ID = ""
+GUMROAD_CHECKOUT_URL = ""
+EMAIL_FROM = ""
+[[d1_databases]]
+binding = "DB"
+database_name = "akashic-licenses"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+[[r2_buckets]]
+binding = "STUDIO"
+bucket_name = "akashic-hosted-private"
+[triggers]
+crons = ["17 * * * *"]
