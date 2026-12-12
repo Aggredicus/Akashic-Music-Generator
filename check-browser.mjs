@@ -29,7 +29,7 @@ const studioViewportChecks=[];
 for(const [width,height] of [[997,448],[390,844],[360,640],[844,390],[1440,900]]){
  await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
  await sleep(100);
- const result=await js(`(()=>{const required={perform:['studioPad','prompt','studioWonder','studioGuide'],shape:['styleA','styleB','mix','harmony','key','tempo','volume'],conduct:['conStart','conMessage','conSend','conListen','conReview','conJSON','conWAV','conMidiAll','conBlind'],library:['demoSelect','coverSelect','demoSound','demoPlay','demoMidiAll','demoWav','songUpload','songAnalyze','songPerform'],explore:['addr','prefix','radar'],council:['ccStart','ccLearned','ccImport'],garden:['evStart','evGrow','evImport'],learn:['rlCapture','rlFit','rlExport']};const problems=[],counts={};for(const [workspace,ids] of Object.entries(required)){window.atlas.studio.show(workspace);const seen=new Set(),pages=window.atlas.studio.state().count;counts[workspace]=pages;for(let i=0;i<pages;i++){const page=document.getElementById('studioPage');page.value=String(i);page.dispatchEvent(new Event('change'));const bottom=document.getElementById('studioPager').getBoundingClientRect().top;for(const el of document.querySelectorAll('main .panel button,main .panel input,main .panel select,main .panel textarea,main .panel svg,main .panel [tabindex="0"]')){const r=el.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(el).visibility==='hidden')continue;if(el.id)seen.add(el.id);if(r.bottom>bottom+1||r.left< -1||r.right>innerWidth+1)problems.push(workspace+':'+i+':'+(el.id||el.textContent.slice(0,12))+':'+Math.round(r.bottom)+'>'+Math.round(bottom))}if(document.scrollingElement.scrollHeight>innerHeight+2||document.scrollingElement.scrollWidth>innerWidth+2)problems.push(workspace+':document overflow')}for(const id of ids)if(!seen.has(id))problems.push(workspace+':unreachable '+id)}window.atlas.studio.show('perform');return{counts,problems}})()`);
+ const result=await js(`(()=>{const required={perform:['studioPad','prompt','studioWonder','studioGuide'],shape:['styleA','styleB','mix','harmony','key','tempo','volume'],conduct:['conSessions','conName','conRename','conDelete','conJournalPrev','conJournalNext','conStart','conStop','conMessage','conSend','conListen','conReview','conJSON','conWAV','conMidiAll','conBlind'],library:['demoSelect','coverSelect','demoSound','demoPlay','demoMidiAll','demoWav','songUpload','songAnalyze','songPerform'],explore:['addr','prefix','radar'],council:['ccStart','ccLearned','ccImport'],garden:['evStart','evGrow','evImport'],learn:['rlCapture','rlFit','rlExport']};const problems=[],counts={};for(const [workspace,ids] of Object.entries(required)){window.atlas.studio.show(workspace);const seen=new Set(),pages=window.atlas.studio.state().count;counts[workspace]=pages;for(let i=0;i<pages;i++){const page=document.getElementById('studioPage');page.value=String(i);page.dispatchEvent(new Event('change'));const bottom=document.getElementById('studioPager').getBoundingClientRect().top;for(const el of document.querySelectorAll('main .panel button,main .panel input,main .panel select,main .panel textarea,main .panel svg,main .panel [tabindex="0"]')){const r=el.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(el).visibility==='hidden')continue;if(el.id)seen.add(el.id);if(r.bottom>bottom+1||r.left< -1||r.right>innerWidth+1)problems.push(workspace+':'+i+':'+(el.id||el.textContent.slice(0,12))+':'+Math.round(r.bottom)+'>'+Math.round(bottom))}if(document.scrollingElement.scrollHeight>innerHeight+2||document.scrollingElement.scrollWidth>innerWidth+2)problems.push(workspace+':document overflow')}for(const id of ids)if(!seen.has(id))problems.push(workspace+':unreachable '+id)}window.atlas.studio.show('perform');return{counts,problems}})()`);
  assert.deepEqual(result.problems,[],width+'x'+height+' studio layout');studioViewportChecks.push({width,height,pages:result.counts});
 }
 await cdp('Emulation.clearDeviceMetricsOverride');await sleep(100);
@@ -258,6 +258,29 @@ await js("window.atlas.studio.show('library','demoMidiAll');document.getElementB
 await until(async()=> (await readdir(dir)).includes('akashic-demo-35-all.mid'));assert.ok((await readFile(join(dir,'akashic-demo-35-all.mid'))).readUInt16BE(10)>=3);
 assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
 console.log(JSON.stringify({uploadCoverBrowser:'passed',localAudio:true,notes:2,livePlayback:true,midi:true,externalRequests:0}));
+}
+
+
+{
+const first=await js("window.atlas.conductor.sessions()");assert.equal(first.length,1);assert.equal(first[0].notes,score.notes.length);assert.deepEqual(await js("window.atlas.conductor.score()"),score);
+await js("window.atlas.studio.show('conduct','conName');document.getElementById('conName').value='First take';document.getElementById('conRename').click()");
+assert.equal(await js("window.atlas.conductor.sessions()[0].name"),'First take');
+await js("document.getElementById('conJournalPrev').click()");
+assert.equal(await js("document.getElementById('conLog').children.length"),1);
+await js("document.getElementById('conReplay').click()");await until(()=>js("conMode==='replay'"),30000);await js("document.getElementById('conStop').click()");
+assert.equal(await js("window.atlas.conductor.sessions().length"),1);
+const root=await cdp('DOM.getDocument'),field=await cdp('DOM.querySelector',{nodeId:root.root.nodeId,selector:'#conImport'});await cdp('DOM.setFileInputFiles',{nodeId:field.nodeId,files:[join(dir,'akashic-session.json')]});
+await until(()=>js("document.getElementById('conStatus').textContent.startsWith('Imported')"));assert.equal(await js("window.atlas.conductor.sessions().length"),1);
+await js("document.getElementById('conName').value='Second take';document.getElementById('conStart').click()");await until(()=>js("conMode==='live'&&conScore.notes.length>=2"));
+assert.equal(await js("window.atlas.conductor.sessions().length"),1);await js("document.getElementById('conStop').click()");assert.equal(await js("window.atlas.conductor.sessions().length"),2);assert.equal(await js("window.atlas.conductor.sessions()[0].name"),'Second take');
+await js("document.getElementById('conStop').click()");assert.equal(await js("window.atlas.conductor.sessions().length"),2);
+await js("document.getElementById('conSessions').value="+JSON.stringify(first[0].id)+";document.getElementById('conSessions').dispatchEvent(new Event('change'))");
+assert.deepEqual(await js("window.atlas.conductor.score()"),score);assert.equal(await js("JSON.parse(localStorage.getItem(SESSION_STORE)).items.length"),2);
+await cdp('Page.reload');await until(()=>js("!!window.atlas?.song"));assert.equal(await js("window.atlas.conductor.sessions().length"),2);
+assert.equal(await js("document.getElementById('conSessions').options.length"),3);
+assert.ok((await js("window.atlas.conductor.sessions()")).some(x=>x.name==='First take'&&x.notes===score.notes.length));
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
+console.log(JSON.stringify({namedSessions:'passed',recordings:2,duplicateImport:false,replayDuplicate:false,stopDuplicate:false,persistent:true,originalScorePreserved:true}));
 }
 
 {
