@@ -1,3 +1,4 @@
+(()=>{
 /* Local-only isolation UI. No upload, no external models, no HTML injection. */
 const el=id=>document.getElementById(id),profiles=[];let candidates=[],busy=false,epoch=0,result=null,mixture=null,previewURL=null;
 const status=(message,p=null)=>{el('status').textContent=message;if(p!==null)el('progress').value=Math.max(0,Math.min(1,p))};
@@ -31,3 +32,5 @@ el('bundle').onclick=()=>{if(!result)return;try{const r=result,tracks=r.profiles
 window.addEventListener('pagehide',()=>{++epoch;if(previewURL)URL.revokeObjectURL(previewURL)});
 renderProfiles();renderCandidates();
 window.isolation=Object.freeze({state:()=>({busy,profiles:profiles.map(p=>({...p,harmonics:p.harmonics.slice()})),candidates:candidates.map(p=>({name:p.name,observations:p.observations})),result:result?{notes:result.notes.map(n=>n.length),duration:result.duration,unassigned:result.unassigned}:null,status:el('status').textContent})});
+
+})();
