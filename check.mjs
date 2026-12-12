@@ -219,3 +219,13 @@ const parts=fg.midiDemo(fg.FUGUE);assert.equal(parts.length,4);assert.deepEqual(
 assert.equal(Buffer.from(fg.midiEncode(parts,120)).readUInt16BE(10),5);assert.throws(()=>fg.demoSeeds(fg.FUGUE),/monophonic/);
 console.log(JSON.stringify({fugue:'passed',bars:78,voices:4,notes:898,maxPolyphony:concurrent,scoreDuration:156,renderDuration:plan.length}));
 }
+
+
+{
+const so=vm.runInNewContext(script.slice(0,end)+'\n({DEMOS,COVERS,songEvents,songBase,songPatch,songChord,songEstimateKey,songImported,songUploadPlan,songTranscribe,songPitchFrame,demoPlan,midiDemo,midiEncode})',{crypto:webcrypto,setTimeout});
+for(const d of [...so.DEMOS,...so.COVERS]){const events=so.songEvents(d),cfg=so.songBase(d);assert.ok(events.length>0);for(const e of events.filter(e=>!e.k)){const p=so.songPatch(d,e,cfg),b=so.songPatch(d,e,{...cfg,mix:1,key:(cfg.key+2)%12});assert.equal(p.m,e.m);assert.equal(b.m,e.m+2);assert.ok(p.ps.every(Number.isFinite)&&p.amp>0&&p.attack>0&&p.release>0);assert.ok(b.ps.every(Number.isFinite))}if(!d.cover){const lead=events.filter(e=>e.part==='Lead');assert.equal(lead.length,64);assert.deepEqual(Array.from(lead,e=>e.m),Array.from(so.demoPlan(d).events,e=>e.m))}}
+const demo=so.DEMOS[29],ev=so.songEvents(demo).find(e=>e.part==='Accompaniment'),cfg=so.songBase(demo);assert.ok(so.songPatch(demo,ev,{...cfg,h:1}).amp>so.songPatch(demo,ev,{...cfg,h:0}).amp);
+const signal=Float32Array.from({length:16000},(_,i)=>.32*Math.sin(2*Math.PI*(i<8000?440:523.251)*i/8000));
+const notes=await so.songTranscribe(signal);assert.deepEqual(Array.from(notes,n=>n.midi),[69,72]);const upload=so.songImported('Fixture',notes),p=so.songUploadPlan(upload),parts=so.midiDemo(upload);assert.equal(p.events.length,2);assert.ok(parts.some(p=>p.name==='Lead')&&parts.some(p=>p.name==='Accompaniment'));assert.equal(Buffer.from(so.midiEncode(parts,120)).readUInt16BE(10),parts.length+1);
+console.log(JSON.stringify({songEngine:'passed',catalog:34,melodiesPreserved:true,transpose:true,backingBalance:true,uploadNotes:notes.length}));
+}
