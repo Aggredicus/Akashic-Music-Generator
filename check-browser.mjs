@@ -22,7 +22,24 @@ function cdp(method,params={}){return new Promise((ok,no)=>{const id=++seq;pendi
 async function js(expression){const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value}
 await cdp('Runtime.enable');await cdp('Network.enable');await cdp('Page.enable');await cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dir});
 await cdp('Page.navigate',{url:pathToFileURL(resolve('index.html')).href});
-await until(()=>js('!!window.atlas?.conductor'));
+await until(()=>js('!!window.atlas?.studio'));
+// Inspect every page at five common viewport sizes.
+const studioViewportChecks=[];
+for(const [width,height] of [[997,448],[390,844],[360,640],[844,390],[1440,900]]){
+ await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+ await sleep(100);
+ const result=await js(`(()=>{const required={perform:['studioPad','prompt','studioWonder','studioGuide'],shape:['styleA','styleB','mix','harmony','key','tempo','volume'],conduct:['conStart','conMessage','conSend','conListen','conReview','conJSON','conWAV','conMidiAll','conBlind'],library:['demoSelect','coverSelect','demoSound','demoPlay','demoMidiAll','demoWav'],explore:['addr','prefix','radar'],council:['ccStart','ccLearned','ccImport'],garden:['evStart','evGrow','evImport'],learn:['rlCapture','rlFit','rlExport']};const problems=[],counts={};for(const [workspace,ids] of Object.entries(required)){window.atlas.studio.show(workspace);const seen=new Set(),pages=window.atlas.studio.state().count;counts[workspace]=pages;for(let i=0;i<pages;i++){const page=document.getElementById('studioPage');page.value=String(i);page.dispatchEvent(new Event('change'));const bottom=document.getElementById('studioPager').getBoundingClientRect().top;for(const el of document.querySelectorAll('main .panel button,main .panel input,main .panel select,main .panel textarea,main .panel svg,main .panel [tabindex="0"]')){const r=el.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(el).visibility==='hidden')continue;if(el.id)seen.add(el.id);if(r.bottom>bottom+1||r.left< -1||r.right>innerWidth+1)problems.push(workspace+':'+i+':'+(el.id||el.textContent.slice(0,12))+':'+Math.round(r.bottom)+'>'+Math.round(bottom))}if(document.scrollingElement.scrollHeight>innerHeight+2||document.scrollingElement.scrollWidth>innerWidth+2)problems.push(workspace+':document overflow')}for(const id of ids)if(!seen.has(id))problems.push(workspace+':unreachable '+id)}window.atlas.studio.show('perform');return{counts,problems}})()`);
+ assert.deepEqual(result.problems,[],width+'x'+height+' studio layout');studioViewportChecks.push({width,height,pages:result.counts});
+}
+await cdp('Emulation.clearDeviceMetricsOverride');await sleep(100);
+await js("window.atlas.studio.show('perform');document.getElementById('studioPlay').click()");
+await until(()=>js("playing===true"));
+const padBefore=await js("Number(document.getElementById('mix').value)");
+await js("document.getElementById('studioPad').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))");
+assert.equal(await js("Number(document.getElementById('mix').value)"),Math.max(0,padBefore-5));
+await js("window.atlas.studio.show('library')");assert.equal(await js("playing"),true);await js("document.getElementById('studioStop').click()");assert.equal(await js("playing"),false);await js("window.atlas.studio.show('perform')");
+console.log(JSON.stringify({studioBrowser:'passed',viewports:studioViewportChecks,keyboardPad:true,persistentTransport:true}));
+
 await js("document.getElementById('conStart').click()");
 await until(()=>js("window.atlas.conductor.state().mode==='live' && window.atlas.conductor.state().notes>=3"));
 await js("document.getElementById('conMessage').value='bright folk; bpm=120'; document.getElementById('conSend').click(); document.getElementById('conMessage').value='calm jazz; key=F#; bpm=120; <img src=x onerror=alert(1)>'; document.getElementById('conSend').click()");
@@ -205,6 +222,37 @@ const audio=await js("(async()=>{const b=await demoRender(FUGUE);let peak=0,ener
 assert.ok(audio.duration>158&&audio.duration<159&&audio.peak<1&&audio.rms>.001&&audio.clipped===0);
 assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)));
 console.log(JSON.stringify({fugueBrowser:'passed',fourVoiceMidi:true,individualMidi:true,audio,externalRequests:0}));
+}
+
+
+{
+const {createServer}=await import('node:http'),{writeFile}=await import('node:fs/promises');
+const routes={'/reference-lab.html':['text/html',await readFile('reference-lab.html')],'/reference-lab.mjs':['text/javascript',await readFile('reference-lab.mjs')],'/src/studio-deck.js':['text/javascript',await readFile('src/studio-deck.js')]};
+const server=createServer((req,res)=>{const item=routes[req.url];if(!item){res.writeHead(404);res.end();return}res.writeHead(200,{'Content-Type':item[0]});res.end(item[1])});
+const sockets=new Set();server.on('connection',socket=>{sockets.add(socket);socket.once('close',()=>sockets.delete(socket))});
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok));try{
+const origin='http://127.0.0.1:'+server.address().port;
+await cdp('Page.navigate',{url:origin+'/reference-lab.html'});
+await until(()=>js("typeof document.getElementById('set')?.onclick==='function'"));
+await js("document.getElementById('link').value='https://youtu.be/dQw4w9WgXcQ?is=pK1gTw_6XTNIN1zt';document.getElementById('set').click()");
+assert.equal(await js("document.getElementById('reference').href"),'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+const n=16000,w=Buffer.alloc(44+n*2);w.write('RIFF');w.writeUInt32LE(w.length-8,4);w.write('WAVEfmt ',8);w.writeUInt32LE(16,16);w.writeUInt16LE(1,20);w.writeUInt16LE(1,22);w.writeUInt32LE(8000,24);w.writeUInt32LE(16000,28);w.writeUInt16LE(2,32);w.writeUInt16LE(16,34);w.write('data',36);w.writeUInt32LE(n*2,40);
+for(let i=0;i<n;i++)w.writeInt16LE(Math.round(9000*Math.sin(2*Math.PI*(i<8000?440:523.251)*i/8000)),44+2*i);
+const local=join(dir,'reference-fixture.wav');await writeFile(local,w);
+const doc=await cdp('DOM.getDocument'),node=await cdp('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'#audio'});await cdp('DOM.setFileInputFiles',{nodeId:node.nodeId,files:[local]});
+await js("document.getElementById('rights').checked=true;document.getElementById('duration').value='2';document.getElementById('analyze').click()");
+await until(()=>js("!document.getElementById('all').disabled"),30000);
+await js("document.getElementById('all').click();document.getElementById('json').click()");
+await until(async()=>{const a=await readdir(dir);return a.includes('reference-all.mid')&&a.includes('reference-score.json')});
+const report=JSON.parse(await readFile(join(dir,'reference-score.json'),'utf8'));assert.equal(report.reference.id,'dQw4w9WgXcQ');assert.deepEqual(report.parts[0].notes.map(n=>n.midi),[69,72]);assert.equal((await readFile(join(dir,'reference-all.mid'))).readUInt16BE(10),2);
+assert.deepEqual(exceptions,[]);assert.ok(requests.every(u=>!/^https?:/i.test(u)||u.startsWith(origin+'/')));
+console.log(JSON.stringify({referenceBrowser:'passed',canonicalReference:true,localAudio:true,midi:true,noExternalRequests:true}));
+}finally{
+// Chromium may leave speculative or keep-alive sockets open after all assertions.
+// Stop accepting connections before destroying existing test-only sockets.
+await new Promise((ok,no)=>{server.close(err=>err?no(err):ok());server.closeAllConnections();for(const socket of sockets)socket.destroy()});
+console.log(JSON.stringify({referenceServerCleanup:'passed'}));
+}
 }
 
 }finally{ws?.close();child.kill();await sleep(200);await rm(dir,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}

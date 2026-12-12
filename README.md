@@ -6,7 +6,7 @@ Akashic Music Generator is an experimental generative music instrument based on 
 
 > **Play:** [GitHub Pages demo](https://aggredicus.github.io/Akashic-Music-Generator/) (requires Pages to be enabled; deployment not yet verified). Alternatively, download [index.html](index.html) and open it in a modern browser.
 >
-> Project status: Harmonic Atlas with Word Conductor, listener QA and the Council of Musical Critics.
+> Project status: adaptive, fixed-screen performance studio with the Harmonic Atlas, Word Conductor, musical library, Council, Evolution Garden, and local Reference Lab.
 
 ## The musical universe
 
@@ -197,6 +197,12 @@ The default demo/cover **Resonant studio** renderer adds instrument-specific har
 
 **Export all MIDI tracks** generates a Standard MIDI File format 1, with a tempo track and separate named instrument tracks. **Export instrument MIDI** exports the selected part with its tempo track. Both are available for demos/covers and stopped conductor sessions. Melody, octave register, attack velocity approximations, scheduled note lengths, accompaniment and percussion come from the same scheduler as audio playback. The MIDI has 960 ticks per quarter; demo tempo is the arrangement BPM, while conductor exports use a fixed 120 BPM timeline to reproduce absolute scheduled times (the original cue/tempo history remains in score JSON). General MIDI program assignments are suggestions, not the actual synth patch. Fractional semitones use separate MIDI channels per pitch offset, with a ±2-semitone bend range configured by RPN. Repeated overlapping identical notes on a channel are shortened at the next onset; same-onset duplicates are merged to ensure balanced note-on/off events. MIDI does not encode synthesized overtones, saturation, reverb or the exact sound of a WAV. DAWs that ignore RPN or pitch bend may render microtonal parts differently.
 
+## Reference & Transcription Lab
+
+Open [Reference Lab](reference-lab.html) from the Atlas header. Paste a YouTube URL to retain a validated canonical reference and open the official video separately. The lab does not download or analyze YouTube streams. For recordings you have permission to use, choose local audio files (one isolated monophonic part per file), an aligned analysis window, and confirm the permission checkbox. A bounded YIN-like pitch estimator at 8 kHz produces approximate MIDI note events. Choose General MIDI program per part and export individual MIDI files, a format-1 multitrack MIDI, or score JSON with the reference. The fixed 120 BPM MIDI timebase preserves estimated seconds rather than detecting tempo.
+
+The tool is experimental: no source separation, chord recognition, lyric extraction, beat tracking, or automatic reconstruction of a mixed recording. Repeated same-pitch attacks can merge; timing is quantized at 20 ms; pitch estimation can fail with noise and harmonically complex instruments. The local browser decoder handles supported audio formats; input limits are 8 files, 32 MiB each, 64 MiB total, 180 seconds per analysis window and 360 seconds aggregate. Decoding occurs before decoded-duration checks, so these are not a hard memory sandbox. No audio is uploaded, and no external service is contacted automatically. The YouTube reference opens only on user action. The module requires a normal web origin (e.g. GitHub Pages or a local static server), rather than file:// in browsers with module restrictions.
+
 ## Mathematical approach
 
 Let p be a sixteen-note melody, h a harmony parameter in [0,1], and s a style vector. A weighted search model can define a probability distribution:
@@ -234,3 +240,9 @@ For hosting, enable Settings → Pages → Deploy from a branch → main → /(r
 ## Project philosophy
 
 The Akashic name is a metaphor for a generative library of musical possibilities. The project aims to make those possibilities explorable through transparent mathematics, creative performance, and reproducible experimentation.
+
+## Studio workspace
+
+The default Perform workspace combines the live pitch constellation, a 16-note strip, the musical intention field, and a touch/keyboard X–Y pad. Horizontal movement blends styles A/B; vertical movement controls harmonic constraint. During an Atlas performance the sound updates as you move; in a live Conductor session releasing the pad submits a recorded cue at the next note boundary. Use the workspace selector to enter Shape, Conduct, Library, Explore, Council, Garden, or Learn. The persistent transport stays available; changing workspace does not restart audio. Long control sets and journals use the page selector and previous/next buttons instead of a scrolling document. Reference Lab opens separately; it keeps a video reference and analyzes authorized, isolated local audio, never downloads the video.
+
+The standalone `index.html` is generated from `src/atlas-shell.html`, `src/atlas-core.js`, `src/atlas-runtime.js`, `src/studio-deck.js`, `src/studio.js`, and `src/studio.css`. Edit those sources, then run `node build.mjs`. `node build.mjs --check` verifies exact reproducibility and the inline script CSP hash is regenerated by the build. Existing score formats, model math, audio renderers, and MIDI encoders are retained. The Reference Lab shares the deck implementation and remains a separate local-only page.
