@@ -269,3 +269,31 @@ assert.equal(p.songPatch(demo,lead,{...base,fx:{backing:0,tension:1}}).m,lead.m)
 assert.equal(p.songDrumAmp(demo,{amp:.05}, {...base,fx:{drum:0}}),0);
 console.log(JSON.stringify({assignablePad:'passed',weightedWords:true,unknownVariation:true,independentBackingTension:true,scoreRoundtrip:true,leadPreserved:true,percussionMute:true}));
 }
+
+
+{
+const p=vm.runInNewContext(script.slice(0,end)+'\n({songAnalyzePolyphonic,songFromTranscription,songValidateTranscription,songEvents,midiDemo,midiEncode})',{crypto:webcrypto,setTimeout});
+const mix=Float32Array.from({length:16000},(_,i)=>.22*Math.sin(2*Math.PI*110*i/8000)+.18*Math.sin(2*Math.PI*261.626*i/8000)+.16*Math.sin(2*Math.PI*(i<8000?440:523.251)*i/8000)+.035*Math.sin(2*Math.PI*220*i/8000));
+const r=await p.songAnalyzePolyphonic(mix);const pitches=Array.from(new Set(r.notes.map(n=>n.midi))).sort((a,b)=>a-b);assert.deepEqual(pitches,[45,60,69,72]);assert.equal(r.maxSimultaneous,3);assert.ok(r.polyphony>.8);
+const d=p.songFromTranscription({version:'akashic-transcription-1',title:'Fixture',duration:2,method:'polyphonic',tracks:r.tracks});
+const events=p.songEvents(d);assert.equal(events.length,r.notes.length);assert.equal(p.midiDemo(d).length,3);assert.equal(p.midiDemo(d).flatMap(t=>t.notes).length,r.notes.length);assert.ok(p.midiEncode(p.midiDemo(d),120).length>100);
+assert.throws(()=>p.songValidateTranscription({version:'akashic-transcription-1',title:'bad',duration:1,tracks:[{name:'bad',program:0,notes:[{midi:200,start:0,duration:.5,velocity:80}]}]}),/Invalid MIDI note/);
+assert.equal((await p.songAnalyzePolyphonic(new Float32Array(8000))).notes.length,0);
+await assert.rejects(()=>p.songAnalyzePolyphonic(mix,()=>{},()=>true),/cancelled/);
+console.log(JSON.stringify({polyphonic:'passed',pitches,simultaneous:r.maxSimultaneous,detectedOnly:true,tracks:3,bundleValidation:true}));
+}
+
+
+{
+const p=vm.runInNewContext(script.slice(0,end)+'\n({createLiveTranscriber,songFromTranscription,songTranscriptionMidi,midiEncode})',{crypto:webcrypto,setTimeout});
+for(const rate of [16000,44100,48000]){
+ const frames=[];const engine=p.createLiveTranscriber(rate,{onFrame:f=>frames.push(f)});let simultaneous=0;const signal=i=>.22*Math.sin(2*Math.PI*110*i/rate)+.18*Math.sin(2*Math.PI*261.626*i/rate)+.16*Math.sin(2*Math.PI*(i<rate?440:523.251)*i/rate)+.035*Math.sin(2*Math.PI*220*i/rate);
+ for(let i=0;i<rate*2;i+=1024){const b=Float32Array.from({length:Math.min(1024,rate*2-i)},(_,j)=>signal(i+j));engine.feed([b,Float32Array.from(b,x=>-x)]);simultaneous=Math.max(simultaneous,engine.snapshot().active.length)}
+ assert.equal(simultaneous,3);assert.ok(frames.some(f=>f.time<1&&f.active.includes(45)&&f.active.includes(60)&&f.active.includes(69)));
+ const r=engine.finish();assert.ok(Math.abs(r.duration-2)<.001);assert.deepEqual(Array.from(r.notes.map(n=>n.midi)).sort((a,b)=>a-b),[45,60,69,72]);assert.ok(Math.abs(r.notes.find(n=>n.midi===72).start-1)<.12);assert.ok(r.notes.every(n=>n.start+n.duration<=r.duration+.000001));
+ assert.equal(engine.feed([new Float32Array(160)]),false);assert.deepEqual(JSON.parse(JSON.stringify(engine.finish())),JSON.parse(JSON.stringify(r)));
+ const d=p.songFromTranscription({version:'akashic-transcription-1',title:'live fixture',duration:r.duration,method:'polyphonic',tracks:r.tracks});assert.ok(p.midiEncode(p.songTranscriptionMidi(d),120).length>100);
+}
+const silence=p.createLiveTranscriber(48000);silence.feed([new Float32Array(48000)]);assert.equal(silence.finish().notes.length,0);
+console.log(JSON.stringify({streamingTranscription:'passed',rates:[16000,44100,48000],simultaneous:3,expectedNotes:4,stereoCancellation:true,sourceClock:true,silenceRejected:true,idempotentStop:true}));
+}
