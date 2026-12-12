@@ -1,0 +1,56 @@
+
+/* Song performance engine: score events, bounded synthesis and local pitch estimation. */
+const SONG_STYLE={Luminous:'bowed',Contemplative:'flute',Folk:'pluck',Jazz:'reed',Cinematic:'brass',Electronic:'metal','Raga-inspired':'zither','Blues-inspired':'reed',Experimental:'wood'};
+const SONG_PAN={Lead:0,Soprano:-.45,Alto:-.15,Tenor:.17,Bass:.08,Drone:-.34,Accompaniment:.31,Countermelody:-.38,'Octave strings':.43,Percussion:0};
+function songEvents(d){
+ const events=[],sink={master:{gain:{}},voice(m,t,len,amp,p,space,attack,release,kind,part='Lead'){events.push({m,t,d:len,amp,p,space,attack,release,kind,part});return {retune(){}}},drum(t,k,amp){events.push({t,k,amp,d:k==='kick'?.21:k==='snare'?.16:.055,part:'Percussion'})}};
+ demoSchedule(sink,d);return events.sort((a,b)=>a.t-b.t);
+}
+function songBase(d){return {a:d.profile,b:'Contemplative',mix:0,h:.82,key:mod(d.tonic),bpm:d.bpm,volume:.75,text:''}}
+function songPatch(d,e,c){const native=e.kind|| (e.part==='Bass'?'bowed':e.part==='Drone'?'bowed':e.part==='Lead'?d.tone:'pluck'),a=c.a===d.profile?native:SONG_STYLE[c.a]||native,b=c.b===d.profile?native:SONG_STYLE[c.b]||native,blend=clamp(c.mix),vec=textVector(c.text||'',c.a,c.b,blend);
+ const ps=Array(13).fill(0),put=(kind,w)=>{for(const [r,g] of RESONANT_TIMBRES[kind]?.p||[[1,1]])if(Number.isInteger(r)&&r<=12)ps[r]+=w*g};put(a,1-blend);put(b,blend);
+ const bass=e.part==='Bass',lead=e.part==='Lead'||['Soprano','Alto','Tenor'].includes(e.part)||d.fugue;
+ const transpose=mod(c.key-mod(d.tonic)+6)-6,m=e.m+transpose,brightness=vec.bright,amount=lead?1:.24+.76*clamp(c.h),decay=(1-blend)*(RESONANT_TIMBRES[a]?.decay||0)+blend*(RESONANT_TIMBRES[b]?.decay||0);
+ for(let i=2;i<ps.length;i++)ps[i]*=(.63+.76*brightness)**Math.log2(i);
+ return {m,ps,amp:e.amp*amount*(bass?1.16:1)*(lead?1.04:1),attack:Math.max(.004,Math.min(.085,(e.attack||.02)*(1.15-.4*vec.motion))),release:Math.min(.55,(e.release||.15)*(1+.55*vec.space)),decay,space:vec.space,pan:SONG_PAN[e.part]||0,body:RESONANT_TIMBRES[blend>.5?b:a]?.body||300,vibrato:decay<.25&&lead?7+6*vec.motion:0}
+}
+function songGraph(ctx){
+ const bus=ctx.createGain(),hp=ctx.createBiquadFilter(),sat=ctx.createWaveShaper(),comp=ctx.createDynamicsCompressor(),master=ctx.createGain(),room=ctx.createConvolver(),wet=ctx.createGain(),dry=ctx.createGain();bus.connect(hp);hp.type='highpass';hp.frequency.value=30;hp.connect(sat);sat.curve=resonantCurve(1.45);sat.oversample='2x';sat.connect(comp);comp.threshold.value=-15;comp.knee.value=15;comp.ratio.value=2.6;comp.attack.value=.015;comp.release.value=.18;comp.connect(master);master.gain.value=.75;master.connect(ctx.destination);dry.connect(bus);wet.connect(room);room.connect(bus);wet.gain.value=.18;
+ const ir=ctx.createBuffer(2,Math.floor(ctx.sampleRate*.72),ctx.sampleRate);let seed=123456;for(let ch=0;ch<2;ch++){const a=ir.getChannelData(ch);for(let i=0;i<a.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;a[i]=(seed/2147483648-1)*Math.pow(1-i/a.length,4)*.18}}room.buffer=ir;const waves=new Map(),noise=noiseBuffer(ctx);let nodes=new Set();
+ function route(g,pan,space){const p=ctx.createStereoPanner(),s=ctx.createGain();p.pan.value=clamp(pan,-1,1);g.connect(p);p.connect(dry);p.connect(s);s.gain.value=.18+.42*space;s.connect(wet);return [p,s]}
+ function oscVoice(d,e,c,t,len){const q=songPatch(d,e,c),f=midiHz(q.m),parts=q.ps.map((a,i)=>i*f<ctx.sampleRate*.40?a:0),key=parts.map(x=>Math.round(x*100)).join(',');let wave=waves.get(key);if(!wave){wave=ctx.createPeriodicWave(new Float32Array(parts.length),Float32Array.from(parts));if(waves.size>=256)waves.clear();waves.set(key,wave)}
+ const o=ctx.createOscillator(),g=ctx.createGain(),body=ctx.createBiquadFilter(),lp=ctx.createBiquadFilter(),end=t+len+q.release,att=Math.min(q.attack,len*.4);o.setPeriodicWave(wave);o.frequency.value=f;body.type='peaking';body.frequency.value=q.body;body.Q.value=.85;body.gain.value=2.2;lp.type='lowpass';lp.Q.value=.55;lp.frequency.setValueAtTime(Math.min(12500,f*13),t);lp.frequency.exponentialRampToValueAtTime(Math.max(300,Math.min(9500,f*(q.decay>.2?4:9))),t+Math.max(att+.002,len*.7));o.connect(lp);lp.connect(body);body.connect(g);const routeNodes=route(g,q.pan,q.space);
+ const amp=Math.max(.00002,q.amp*1.45);g.gain.setValueAtTime(.00001,t);g.gain.exponentialRampToValueAtTime(amp,t+att);g.gain.exponentialRampToValueAtTime(Math.max(.000015,amp*(q.decay>.2?.33:.82)),t+Math.max(att+.001,len*.85));g.gain.exponentialRampToValueAtTime(.00001,end);
+ let lfo=null,vg=null;if(q.vibrato&&len>.18){lfo=ctx.createOscillator();vg=ctx.createGain();lfo.frequency.value=5.1+(e.m%5)*.17;vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(q.vibrato,t+Math.min(.24,len*.6));lfo.connect(vg);vg.connect(o.detune);lfo.start(t);lfo.stop(end+.01);nodes.add(lfo);lfo.onended=()=>{nodes.delete(lfo);lfo.disconnect();vg.disconnect()}}
+ nodes.add(o);o.onended=()=>{nodes.delete(o);for(const n of [o,g,lp,body,...routeNodes])n.disconnect()};o.start(t);o.stop(end+.012);
+ }
+ function drum(e,c,t,len){const g=ctx.createGain(),routeNodes=route(g,e.k==='hat'?.25:e.k==='snare'?-.14:0,.12),a=Math.max(.00002,e.amp*(.32+.68*c.h)*1.3),end=t+Math.max(.025,len);let o,filter;if(e.k==='kick'){o=ctx.createOscillator();o.frequency.setValueAtTime(105,t);o.frequency.exponentialRampToValueAtTime(44,t+Math.min(.13,len*.8));o.connect(g)}else{o=ctx.createBufferSource();o.buffer=noise;filter=ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.value=e.k==='hat'?7300:1750;filter.Q.value=.7;o.connect(filter);filter.connect(g)}g.gain.setValueAtTime(.00001,t);g.gain.exponentialRampToValueAtTime(a,t+.003);g.gain.exponentialRampToValueAtTime(.00001,end);nodes.add(o);o.onended=()=>{nodes.delete(o);for(const n of [o,g,...routeNodes])n.disconnect();filter?.disconnect()};o.start(t);o.stop(end+.01)}
+ return {master,event(d,e,c,t,len){if(e.k)drum(e,c,t,len);else oscVoice(d,e,c,t,len)},stop(){for(const o of nodes)try{o.stop()}catch{}nodes.clear()}}
+}
+async function songOffline(d,c=songBase(d)){
+ const p=demoPlan(d),ratio=d.bpm/c.bpm,length=p.length*ratio+1,ctx=new OfflineAudioContext(2,Math.ceil(length*44100),44100),g=songGraph(ctx);g.master.gain.value=clamp(c.volume);for(const e of songEvents(d))g.event(d,e,c,e.t*ratio,e.d*ratio);return ctx.startRendering();
+}
+function songEstimateKey(notes){const hist=Array(12).fill(0);for(const n of notes)hist[mod(n.midi)]+=n.duration;let best={key:0,scale:[0,2,4,5,7,9,11],score:-Infinity};for(const scale of [[0,2,4,5,7,9,11],[0,2,3,5,7,8,10]])for(let key=0;key<12;key++){const score=hist.reduce((s,w,i)=>s+w*(scale.includes(mod(i-key))?1:-1),0)+.3*hist[key]+.15*hist[mod(key+7)];if(score>best.score)best={key,scale,score}}return best}
+function songImported(name,notes){if(!notes.length||notes.length>3000)throw Error('No stable melodic notes found');const k=songEstimateKey(notes);return {id:35,cover:true,uploaded:true,title:name.slice(0,72),tradition:'Local audio estimate',arrangement:'Generated melodic cover',tonic:60+k.key,bpm:120,scale:k.scale,tone:'bowed',backing:'generated harmony',profile:'Luminous',description:'Estimated dominant melody; new harmonic accompaniment, not a full transcription',notes:notes.map(n=>({...n}))}}
+function songUploadPlan(d){const events=d.notes.map((n,i)=>({m:n.midi,t:.08+n.start,d:n.duration,i,accent:i%4===0}));return {events,pulse:.25,length:Math.max(...events.map(e=>e.t+e.d))+2.1,phrases:[]}}
+function songUploadSchedule(audio,d,p=songUploadPlan(d)){const tim=DEMO_TIMBRES[d.tone];audio.master.gain.value=.68;for(const e of p.events)audio.voice(e.m,e.t,e.d*.93,.12,tim.p,tim.space,tim.attack,tim.release,d.tone,'Lead');const last=p.length-2.1;for(let t=.08;t<last;t+=2){const melody=p.events.filter(e=>e.t<t+2&&e.t+e.d>t);if(!melody.length)continue;let best=[0,2,4],score=-Infinity;for(const j of [0,3,4,5]){const chord=[0,2,4].map(i=>d.scale[(j+i)%7]+12*Math.floor((j+i)/7));const fit=melody.reduce((s,e)=>s+e.d*(chord.some(x=>mod(x)===mod(e.m-d.tonic))?1:0),0);if(fit>score){best=chord;score=fit}}const len=Math.min(1.85,last-t);if(len<.06)continue;audio.voice(d.tonic-24+best[0],t,len,.06,[[1,.85],[2,.13]],.2,.02,.15,'bowed','Bass');for(const n of best)audio.voice(d.tonic-12+n,t,len,.024,[[1,.8],[2,.2]],.35,.04,.22,'pluck','Accompaniment')}return p}
+
+const SONG_RATE=8000,SONG_FRAME=512,SONG_HOP=160,SONG_MIN=8,SONG_MAX=123;
+function songPitchFrame(x){
+ if(x.length!==SONG_FRAME)throw Error('Invalid frame');let mean=0,ss=0;for(const v of x){if(!Number.isFinite(v))throw Error('Invalid sample');mean+=v;ss+=v*v}mean/=SONG_FRAME;const rms=Math.sqrt(Math.max(0,ss/SONG_FRAME-mean*mean));if(rms<.003)return null;
+ const d=new Float64Array(SONG_MAX+2);let sum=0;for(let lag=1;lag<=SONG_MAX+1;lag++){let z=0;for(let j=0;j<SONG_FRAME-SONG_MAX-1;j++){const a=x[j]-x[j+lag];z+=a*a}sum+=z;d[lag]=sum?z*lag/sum:1}
+ let lag=SONG_MIN;while(lag<=SONG_MAX){if(d[lag]<.15){while(lag<SONG_MAX&&d[lag+1]<d[lag])lag++;break}lag++}if(lag>SONG_MAX)return null;
+ const a=d[lag-1],b=d[lag],c=d[lag+1],den=a-2*b+c,shift=den?Math.max(-.5,Math.min(.5,.5*(a-c)/den)):0,f=SONG_RATE/(lag+shift),m=69+12*Math.log2(f/440);
+ return {midi:Math.round(m),frequency:f,confidence:1-b,rms};
+}
+function songResample(channels,rate,start=0,duration=180){
+ if(!Array.isArray(channels)||!channels.length||channels.length>8||!Number.isFinite(rate)||rate<8000||rate>192000||!Number.isFinite(start)||start<0||!Number.isFinite(duration)||duration<=0||duration>180)throw Error('Invalid audio range');
+ const length=channels[0].length;if(!channels.every(c=>c.length===length))throw Error('Channel mismatch');const first=Math.floor(start*rate),last=Math.min(length,first+Math.floor(duration*rate));if(first>=last)throw Error('Empty audio range');
+ const n=Math.floor((last-first)*SONG_RATE/rate),out=new Float32Array(n);for(let i=0;i<n;i++){const a=first+Math.floor(i*rate/SONG_RATE),b=Math.min(last,first+Math.floor((i+1)*rate/SONG_RATE));let s=0;for(let j=a;j<b;j++)for(const ch of channels)s+=ch[j];out[i]=s/Math.max(1,(b-a)*channels.length)}return out;
+}
+async function songTranscribe(x,minimum=.10,onProgress=()=>{}){
+ if(x.length>SONG_RATE*180||!Number.isFinite(minimum)||minimum<.06||minimum>1)throw Error('Audio range exceeds limit');const frames=[];for(let i=0;i+SONG_FRAME<=x.length;i+=SONG_HOP){frames.push(songPitchFrame(x.subarray(i,i+SONG_FRAME)));if(frames.length%200===0){onProgress(i/x.length);await new Promise(r=>setTimeout(r,0))}}
+ const notes=[];let run=null;const flush=()=>{if(run&&run.n*SONG_HOP/SONG_RATE>=minimum&&run.midi>=0&&run.midi<=127)notes.push({midi:run.midi,start:run.start*SONG_HOP/SONG_RATE,duration:run.n*SONG_HOP/SONG_RATE,velocity:Math.max(1,Math.min(127,Math.round(35+140*Math.sqrt(run.energy/run.n)))),confidence:run.conf/run.n});run=null};
+ for(let i=0;i<frames.length;i++){const f=frames[i];if(!f){flush();continue}if(!run||run.midi!==f.midi){flush();run={midi:f.midi,start:i,n:0,energy:0,conf:0}}run.n++;run.energy+=f.rms;run.conf+=f.confidence}flush();onProgress(1);return notes;
+}
+
