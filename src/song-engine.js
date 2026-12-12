@@ -2,15 +2,21 @@
 /* Song performance engine: score events, bounded synthesis and local pitch estimation. */
 const SONG_STYLE={Luminous:'bowed',Contemplative:'flute',Folk:'pluck',Jazz:'reed',Cinematic:'brass',Electronic:'metal','Raga-inspired':'zither','Blues-inspired':'reed',Experimental:'wood'};
 const SONG_PAN={Lead:0,Soprano:-.45,Alto:-.15,Tenor:.17,Bass:.08,Drone:-.34,Accompaniment:.31,Countermelody:-.38,'Octave strings':.43,Percussion:0};
+
+// Choose a coherent diatonic chord for each half-phrase, with cadential tonic return.
+// Modal, pentatonic, drone and interlocking traditions keep their original backing rules.
+function songChord(d,events,index){const group=events.slice(index,index+8),scale=d.scale;let best=0,score=-Infinity;for(const j of [0,1,3,4,5]){const chord=[0,2,4].map(i=>mod(scale[(j+i)%scale.length]));let fit=group.reduce((a,e)=>{const p=mod(e.m-d.tonic),w=e.d*(e.accent?1.6:1);return a+w*(chord.some(n=>distance(n,p)<.01)?1:chord.some(n=>Math.abs(distance(n,p)-1)<.01)?-.35:.12)},0);fit+=(index%32===24&&j===4?.35:0)+(index>=56&&j===0?1.8:0);if(fit>score){best=j;score=fit}}return best}
+function songScaleDegree(scale,i){return scale[mod(i,scale.length)]+12*Math.floor(i/scale.length)}
+
 function songEvents(d){
  const events=[],sink={master:{gain:{}},voice(m,t,len,amp,p,space,attack,release,kind,part='Lead'){events.push({m,t,d:len,amp,p,space,attack,release,kind,part});return {retune(){}}},drum(t,k,amp){events.push({t,k,amp,d:k==='kick'?.21:k==='snare'?.16:.055,part:'Percussion'})}};
  demoSchedule(sink,d);return events.sort((a,b)=>a.t-b.t);
 }
-function songBase(d){return {a:d.profile,b:'Contemplative',mix:0,h:.82,key:mod(d.tonic),bpm:d.bpm,volume:.75,text:''}}
+function songBase(d){return {a:d.profile,b:d.profile==='Contemplative'?'Luminous':'Contemplative',mix:0,h:.82,key:mod(d.tonic),bpm:d.bpm,volume:.75,text:''}}
 function songPatch(d,e,c){const native=e.kind|| (e.part==='Bass'?'bowed':e.part==='Drone'?'bowed':e.part==='Lead'?d.tone:'pluck'),a=c.a===d.profile?native:SONG_STYLE[c.a]||native,b=c.b===d.profile?native:SONG_STYLE[c.b]||native,blend=clamp(c.mix),vec=textVector(c.text||'',c.a,c.b,blend);
  const ps=Array(13).fill(0),put=(kind,w)=>{for(const [r,g] of RESONANT_TIMBRES[kind]?.p||[[1,1]])if(Number.isInteger(r)&&r<=12)ps[r]+=w*g};put(a,1-blend);put(b,blend);
- const bass=e.part==='Bass',lead=e.part==='Lead'||['Soprano','Alto','Tenor'].includes(e.part)||d.fugue;
- const transpose=mod(c.key-mod(d.tonic)+6)-6,m=e.m+transpose,brightness=vec.bright,amount=lead?1:.24+.76*clamp(c.h),decay=(1-blend)*(RESONANT_TIMBRES[a]?.decay||0)+blend*(RESONANT_TIMBRES[b]?.decay||0);
+ const bass=e.part==='Bass',lead=e.part==='Lead'||e.part==='Soprano';
+ const transpose=mod(c.key-mod(d.tonic)+6)-6,m=e.m+transpose,brightness=vec.bright,amount=lead?1:d.fugue?.62+.38*clamp(c.h):.24+.76*clamp(c.h),decay=(1-blend)*(RESONANT_TIMBRES[a]?.decay||0)+blend*(RESONANT_TIMBRES[b]?.decay||0);
  for(let i=2;i<ps.length;i++)ps[i]*=(.63+.76*brightness)**Math.log2(i);
  return {m,ps,amp:e.amp*amount*(bass?1.16:1)*(lead?1.04:1),attack:Math.max(.004,Math.min(.085,(e.attack||.02)*(1.15-.4*vec.motion))),release:Math.min(.55,(e.release||.15)*(1+.55*vec.space)),decay,space:vec.space,pan:SONG_PAN[e.part]||0,body:RESONANT_TIMBRES[blend>.5?b:a]?.body||300,vibrato:decay<.25&&lead?7+6*vec.motion:0}
 }
@@ -28,7 +34,7 @@ function songGraph(ctx){
  return {master,event(d,e,c,t,len){if(e.k)drum(e,c,t,len);else oscVoice(d,e,c,t,len)},stop(){for(const o of nodes)try{o.stop()}catch{}nodes.clear()}}
 }
 async function songOffline(d,c=songBase(d)){
- const p=demoPlan(d),ratio=d.bpm/c.bpm,length=p.length*ratio+1,ctx=new OfflineAudioContext(2,Math.ceil(length*44100),44100),g=songGraph(ctx);g.master.gain.value=clamp(c.volume);for(const e of songEvents(d))g.event(d,e,c,e.t*ratio,e.d*ratio);return ctx.startRendering();
+ const p=demoPlan(d),ratio=d.bpm/c.bpm,length=p.length*ratio,ctx=new OfflineAudioContext(2,Math.ceil(length*44100),44100),g=songGraph(ctx);g.master.gain.value=clamp(c.volume);for(const e of songEvents(d))g.event(d,e,c,e.t*ratio,e.d*ratio);return ctx.startRendering();
 }
 function songEstimateKey(notes){const hist=Array(12).fill(0);for(const n of notes)hist[mod(n.midi)]+=n.duration;let best={key:0,scale:[0,2,4,5,7,9,11],score:-Infinity};for(const scale of [[0,2,4,5,7,9,11],[0,2,3,5,7,8,10]])for(let key=0;key<12;key++){const score=hist.reduce((s,w,i)=>s+w*(scale.includes(mod(i-key))?1:-1),0)+.3*hist[key]+.15*hist[mod(key+7)];if(score>best.score)best={key,scale,score}}return best}
 function songImported(name,notes){if(!notes.length||notes.length>3000)throw Error('No stable melodic notes found');const k=songEstimateKey(notes);return {id:35,cover:true,uploaded:true,title:name.slice(0,72),tradition:'Local audio estimate',arrangement:'Generated melodic cover',tonic:60+k.key,bpm:120,scale:k.scale,tone:'bowed',backing:'generated harmony',profile:'Luminous',description:'Estimated dominant melody; new harmonic accompaniment, not a full transcription',notes:notes.map(n=>({...n}))}}
