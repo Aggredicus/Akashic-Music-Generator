@@ -40,6 +40,7 @@ $('studioCue').onclick=()=>{if(conMode==='live'){$('conMessage').value=$('prompt
 $('studioNew').onclick=()=>{if(conMode==='idle'){demoStopAudio();songMode='atlas';$('random').click();studioTransport()}else studioNavigate('conduct','conMessage')};
 $('studioGuide').onclick=()=>studioNavigate('shape','styleA');
 $('studioSongs').onclick=()=>studioNavigate('library','demoSelect');
+$('songUploadJump').onclick=()=>studioNavigate('library','songUpload');
 $('songPerform').onclick=()=>{songMode='song';studioNavigate('perform');if(!demoSource&&!demoBusy)demoPlay()};
 const studioObserver=new MutationObserver(records=>{if(studioDeck.state().workspace==='council'&&records.some(x=>x.attributeName==='hidden')){if(!$('ccResults').hidden)studioDeck.rebuild('ccSummary');else if(!$('ccBody').hidden)studioDeck.rebuild('ccPlayA');else studioDeck.rebuild('ccStart')}});
 for(const id of ['ccBody','ccResults','ccSetup'])studioObserver.observe($(id),{attributes:true,attributeFilter:['hidden']});
