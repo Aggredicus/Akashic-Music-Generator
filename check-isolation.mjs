@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const code=readFileSync(new URL('src/isolation-engine.js',import.meta.url),'utf8');
+const p=vm.runInNewContext(code+'\n({isoLearn,isoSeparate,isoDiscover,isoWav,isoFFT})',{setTimeout});
+const rate=16000,n=rate*2,env=i=>Math.min(1,i/500,(n-i)/500);
+const a=Float32Array.from({length:n},(_,i)=>env(i)*.18*[1,.16,.08,.04,.02].reduce((s,h,j)=>s+h*Math.sin(2*Math.PI*220*(j+1)*i/rate),0));
+const b=Float32Array.from({length:n},(_,i)=>env(i)*.12*[1,.12,.64,.08,.30,.05,.16].reduce((s,h,j)=>s+h*Math.sin(2*Math.PI*329.62756*(j+1)*i/rate+.4),0));
+const mix=Float32Array.from(a,(v,i)=>v+b[i]),profiles=[p.isoLearn(a,57,'Reference A'),p.isoLearn(b,64,'Reference B')],r=await p.isoSeparate(mix,profiles);
+assert.deepEqual(JSON.parse(JSON.stringify(r.notes.map(ns=>ns.map(n=>n.midi)))),[[57],[64]]);
+const power=x=>x.reduce((s,v)=>s+v*v,0),err=(x,y)=>power(Float32Array.from(x,(v,i)=>v-y[i])),sdr=(x,y)=>10*Math.log10(power(x)/Math.max(1e-15,err(x,y)));
+const separation=[sdr(a,r.stems[0]),sdr(b,r.stems[1])],baseline=[sdr(a,mix),sdr(b,mix)];assert.ok(separation.every((v,i)=>v-baseline[i]>15));
+const reconstruction=Math.sqrt(power(Float32Array.from(mix,(v,i)=>v-r.stems[0][i]-r.stems[1][i]-r.residual[i]))/n);assert.ok(reconstruction<1e-6);
+const candidates=await p.isoDiscover(mix);assert.ok(candidates.length>0&&candidates.every(c=>c.origin==='discovered'&&c.observations>=3));
+const silent=await p.isoSeparate(new Float32Array(rate/4),profiles);assert.equal(silent.notes.flat().length,0);assert.ok(silent.stems.every(y=>power(y)===0));await assert.rejects(()=>p.isoSeparate(mix,profiles,{cancelled:()=>true}),/Cancelled/);
+const wave=new DataView(p.isoWav(r.stems[0]));assert.equal(wave.getUint32(0),0x52494646);assert.equal(wave.getUint32(24,true),16000);assert.equal(wave.byteLength,44+n*2);
+console.log(JSON.stringify({isolation:'passed',expectedNotes:[[57],[64]],separationSDR:separation,mixtureSDR:baseline,reconstructionRMS:reconstruction,candidates:candidates.length,cancellation:true,silence:true,wav:true}));

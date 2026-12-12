@@ -19,6 +19,8 @@ jobs:
         run: node check.mjs
       - name: Verify local neural adapter bundle conversion (no model inference)
         run: python3 tools/transcribe_stems.py unused unused --self-test
+      - name: Verify timbre-guided isolation
+        run: node check-isolation.mjs
       - name: Verify reference transcription
         run: node check-reference.mjs
       - name: Install FFmpeg for generated audio/video test fixtures
@@ -29,4 +31,6 @@ jobs:
           fi
           ffmpeg -version
       - name: Verify live conductor in Chromium
-        run: node --experimental-websocket check-browser.mjs
+        run: |
+          node --experimental-websocket check-browser.mjs
+          node --experimental-websocket check-isolation-browser.mjs
