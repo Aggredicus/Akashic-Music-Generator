@@ -75,8 +75,8 @@ async function rate(e,scope,value,max,window){
 async function fields(req){
   if(req.headers.get("Origin")!==new URL(req.url).origin || !/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers.get("Content-Type")||""))return null;
   const reader=req.body?.getReader(); if(!reader)return null;
-  let size=0, result="";
-  try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>4096){await reader.cancel();return null;}result+=dec.decode(value,{stream:true});}result+=dec.decode();}finally{reader.releaseLock();}
+  let size=0, result=""; const decoder = new TextDecoder();
+  try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>4096){await reader.cancel();return null;}result+=decoder.decode(value,{stream:true});}result+=decoder.decode();}finally{reader.releaseLock();}
   return new URLSearchParams(result);
 }
 async function send(e,email,code){
