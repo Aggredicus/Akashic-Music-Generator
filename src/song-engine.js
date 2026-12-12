@@ -148,3 +148,40 @@ function songValidateTranscription(raw){
 }
 function songFromTranscription(raw){const bundle=songValidateTranscription(raw),notes=bundle.tracks.flatMap(t=>t.notes).sort((a,b)=>a.start-b.start||a.midi-b.midi),k=songEstimateKey(notes);return {id:35,cover:true,uploaded:true,transcription:bundle,title:bundle.title.slice(0,72),tradition:'Local transcription',arrangement:'Detected MIDI notes',tonic:60+k.key,bpm:120,scale:k.scale,tone:'bowed',backing:'Detected tracks only',profile:'Luminous',description:(bundle.method==='polyphonic'?'Estimated register tracks':bundle.method==='neural-separated'?'Imported source-separated estimate':'Imported transcription')+' · '+bundle.tracks.length+' tracks · no generated accompaniment',notes}}
 function songTranscriptionMidi(d){return d.transcription.tracks.map(t=>({name:t.name,program:t.program,notes:t.notes.map(n=>({m:n.midi,t:n.start,d:n.duration,velocity:n.velocity}))}))}
+
+
+/* Incremental multi-pitch capture: fixed-size ring, source-sample clock,
+   attack/release hysteresis and bounded recording. Uses the same detector
+   as file transcription; no generated notes, audio retention or network. */
+function createLiveTranscriber(rate,{sensitivity=.15,maxVoices=6,onFrame=()=>{}}={}){
+ if(!Number.isFinite(rate)||rate<8000||rate>192000||![.08,.15,.23].includes(sensitivity)||![4,6,8].includes(maxVoices))throw Error('Invalid live analysis settings');
+ const w=polyWorkspace(),ring=new Float32Array(POLY_W),frame=new Float32Array(POLY_W),active=new Map(),notes=[];let write=0,count=0,phase=0,acc=0,accN=0,inputCount=0,frames=0,maxSimultaneous=0,finished=false,limited=false,level=0;
+ const limit=180*SONG_RATE,step=POLY_H/SONG_RATE;
+ function closeNote(m,r,end){if(r.count<4||notes.length>=12000)return;const start=Math.max(0,r.first-step/2),stop=Math.min(end,r.last+step/2);if(stop-start<.075)return;notes.push({midi:m,start,duration:stop-start,velocity:Math.round(clamp(30+85*Math.sqrt(r.amp/r.count/Math.max(1,r.peak)),1,127)),confidence:r.conf/r.count})}
+ function detect(){
+  for(let i=0;i<POLY_W;i++)frame[i]=ring[(write+i)%POLY_W];const center=(count-POLY_W/2)/SONG_RATE,found=polyFrame(frame,POLY_W/2,w,sensitivity,maxVoices),seen=new Set();
+  for(const n of found){seen.add(n.midi);let r=active.get(n.midi);if(!r){r={first:center,last:center,count:0,amp:0,peak:0,conf:0};active.set(n.midi,r)}r.last=center;r.count++;r.amp+=n.amp;r.peak=Math.max(r.peak,found[0].amp);r.conf+=n.confidence}
+  for(const [m,r] of active)if(center-r.last>step*2.1){closeNote(m,r,Math.min(count,limit)/SONG_RATE);active.delete(m)}
+  frames++;const current=[...active].filter(([m,r])=>r.count>=4&&seen.has(m)).map(([m])=>m).sort((a,b)=>a-b);maxSimultaneous=Math.max(maxSimultaneous,current.length);onFrame({time:Math.min(count,limit)/SONG_RATE,active:current,completed:notes.length,level});
+ }
+ function pushSample(s){ring[write]=s;write=(write+1)%POLY_W;count++;if(count>=POLY_W/2&&(count-POLY_W/2)%POLY_H===0)detect()}
+ function feed(channels){
+  if(finished||limited)return false;if(!Array.isArray(channels)||!channels.length||channels.length>8||!channels.every(c=>c.length===channels[0].length))throw Error('Invalid live audio block');
+  const n=channels[0].length;let mixEnergy=0;const energy=Array(channels.length).fill(0);
+  for(let i=0;i<n;i++){let sum=0;for(let ch=0;ch<channels.length;ch++){const v=channels[ch][i];sum+=v;energy[ch]+=v*v}mixEnergy+=(sum/channels.length)**2}
+  const strongest=energy.indexOf(Math.max(...energy)),useChannel=channels.length>1&&energy[strongest]>mixEnergy*6.25;
+  level=Math.sqrt((useChannel?energy[strongest]:mixEnergy)/Math.max(1,n));
+  for(let i=0;i<n;i++){
+   if(count>=limit||notes.length>=11990){limited=true;break}
+   let s=0;if(useChannel)s=channels[strongest][i];else{for(const ch of channels)s+=ch[i];s/=channels.length}
+   if(!Number.isFinite(s))s=0;acc+=s;accN++;phase+=SONG_RATE;inputCount++;
+   if(phase>=rate){pushSample(acc/accN);phase-=rate;acc=0;accN=0}
+  }
+  return !limited;
+ }
+ function snapshot(){const time=Math.min(count,limit)/SONG_RATE;return {time,active:[...active].filter(([,r])=>r.count>=4&&time-POLY_W/(2*SONG_RATE)-r.last<=step*2.1).map(([m,r])=>({midi:m,start:Math.max(0,r.first-step/2),duration:Math.max(.02,Math.min(time,r.last+step/2)-Math.max(0,r.first-step/2)),velocity:Math.round(clamp(30+85*Math.sqrt(r.amp/r.count/Math.max(1,r.peak)),1,127))})),notes:notes.length,frames,maxSimultaneous,level,limited,finished}}
+ function finish(){if(finished)return result();const end=Math.min(count,limit)/SONG_RATE;for(let i=0;i<POLY_W/2;i++)pushSample(0);for(const [m,r] of active)closeNote(m,r,end);active.clear();finished=true;notes.sort((a,b)=>a.start-b.start||a.midi-b.midi);for(let i=notes.length-1;i>=0;i--){const n=notes[i];n.duration=Math.min(n.duration,end-n.start);if(n.duration<.075)notes.splice(i,1)}finalTime=end;return result()}
+ let finalTime=0;
+ function result(){const tracks=[{name:'Low register (estimated)',program:33,part:'Bass',notes:[]},{name:'Middle register (estimated)',program:48,part:'Accompaniment',notes:[]},{name:'Upper register (estimated)',program:40,part:'Lead',notes:[]}];for(const n of notes)tracks[n.midi<55?0:n.midi<67?1:2].notes.push({...n});return {duration:finalTime,method:'polyphonic',tracks:tracks.filter(t=>t.notes.length),notes:notes.map(n=>({...n})),maxSimultaneous}}
+ return Object.freeze({feed,finish,snapshot:()=>{const s=snapshot();if(finished)s.time=finalTime;return s},recent:(seconds=8)=>{const time=finished?finalTime:Math.min(count,limit)/SONG_RATE;return notes.filter(n=>n.start+n.duration>=time-seconds).map(n=>({...n}))}});
+}
